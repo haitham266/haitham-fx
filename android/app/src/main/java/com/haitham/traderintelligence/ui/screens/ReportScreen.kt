@@ -62,7 +62,7 @@ fun ReportScreen() {
         } else LoadView(state, onRetry = { vm.load() }) { r ->
             TCard(Modifier.fillMaxWidth()) {
                 Text(tr("أُنشئ: ", "Created: ") + Fmt.fullTime(r.created_at) + " · " +
-                     (if (r.generator == "claude") tr("صياغة بالذكاء الاصطناعي", "AI-written") else tr("قالب آلي", "template")),
+                     (if (r.generator == "claude" || r.generator.startsWith("ai")) tr("صياغة بالذكاء الاصطناعي", "AI-written") else tr("قالب آلي", "template")),
                      color = tc.muted, style = MaterialTheme.typography.labelSmall)
                 Text(tr("بيانات حتى: ", "Data as of: ") + Fmt.fullTime(r.data_as_of) + " · " + r.sources.joinToString(),
                      color = tc.muted, style = MaterialTheme.typography.labelSmall)

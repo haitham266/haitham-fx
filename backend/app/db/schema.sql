@@ -148,3 +148,27 @@ CREATE TABLE IF NOT EXISTS journal (
     pnl         REAL,
     note        TEXT
 );
+
+-- Macro data cache (Alpha Vantage / FMP), one row per series
+CREATE TABLE IF NOT EXISTS macro_cache (
+    key        TEXT PRIMARY KEY,
+    payload    TEXT,
+    fetched_at TEXT,
+    ok         INTEGER NOT NULL DEFAULT 1,
+    error      TEXT
+);
+
+-- AI analyst: one cached verdict per signal setup, and periodic per-symbol briefs
+CREATE TABLE IF NOT EXISTS ai_reviews (
+    setup_key  TEXT PRIMARY KEY,
+    payload    TEXT NOT NULL,
+    model      TEXT,
+    created_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS ai_briefs (
+    id         INTEGER PRIMARY KEY AUTOINCREMENT,
+    symbol     TEXT NOT NULL,
+    payload    TEXT NOT NULL,
+    model      TEXT,
+    created_at TEXT NOT NULL
+);

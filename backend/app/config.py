@@ -40,10 +40,18 @@ class Settings:
     forexcom_base_url: str = field(default_factory=lambda: _get("FOREXCOM_BASE_URL", "https://ciapi.cityindex.com/TradingAPI"))
     forexcom_auth_url: str = field(default_factory=lambda: _get("FOREXCOM_AUTH_URL", "https://ciapi.cityindex.com/v2"))
 
+    alphavantage_api_key: str | None = field(default_factory=lambda: _get("ALPHAVANTAGE_API_KEY"))
+    fmp_api_key: str | None = field(default_factory=lambda: _get("FMP_API_KEY"))
+
     calendar_url: str = field(default_factory=lambda: _get(
         "CALENDAR_URL", "https://nfs.faireconomy.media/ff_calendar_thisweek.json"))
 
-    # optional AI narrative (Claude). Without it, reports use deterministic Arabic templates.
+    # AI analyst / report writer. Free options: groq (recommended), gemini, openrouter.
+    # Paid: anthropic. Without a key the app works fully, minus the AI verdicts and AI wording.
+    ai_provider: str = field(default_factory=lambda: (_get("AI_PROVIDER", "") or "").lower())
+    ai_api_key: str | None = field(default_factory=lambda: _get("AI_API_KEY"))
+    ai_model: str | None = field(default_factory=lambda: _get("AI_MODEL"))
+    ai_base_url: str | None = field(default_factory=lambda: _get("AI_BASE_URL"))
     anthropic_api_key: str | None = field(default_factory=lambda: _get("ANTHROPIC_API_KEY"))
     anthropic_model: str = field(default_factory=lambda: _get("ANTHROPIC_MODEL", "claude-sonnet-5-5"))
 

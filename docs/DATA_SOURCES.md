@@ -27,3 +27,12 @@
 
 ## Adding a provider
 Implement `DataProvider` (`backend/app/providers/base.py`): `configured()`, `supports(tf)`, `candles(symbol, tf, count)` returning **completed** candles only, and register it in `registry.py`. Add its symbol key to each asset's `provider_symbols`. No other code changes are needed.
+
+## Macro (gold / USD)
+- **Alpha Vantage** (free key, 25 calls/day): `TREASURY_YIELD` 10-year daily, `FEDERAL_FUNDS_RATE`, `CPI`, `NEWS_SENTIMENT` (per-ticker sentiment incl. `FOREX:USD`). The app spends ≈18 calls/day (TTL cache in `macro_cache`).
+- **FMP** (free key): `/stable/treasury-rates` as yield fallback, `/stable/news/forex-latest` headlines. Endpoints unavailable on a plan are skipped and reported.
+- **Synthetic DXY** from six OANDA pairs (ICE formula) — no extra subscription.
+- Sessions (Asia range, London/NY kill zones) and psychological round numbers are computed locally.
+
+## AI analyst
+Pluggable LLM (`backend/app/services/llm.py`): Groq / Gemini / OpenRouter (free tiers) or Anthropic (paid), plus any OpenAI-compatible server. The model only returns a bounded verdict (CONFIRM / DOWNGRADE / REJECT, −20…+5 score) and Arabic text; prices and levels always come from the engine. Note: Google may use free-tier Gemini prompts to improve its products; Groq and OpenRouter state no training on API data.

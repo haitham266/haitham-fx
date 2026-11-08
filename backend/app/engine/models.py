@@ -166,21 +166,28 @@ class ScoreBreakdown:
     indicators: float = 0.0         # /15
     fundamentals: float = 0.0       # /10
     risk_reward: float = 0.0        # /10
+    ai_adjustment: float = 0.0      # bounded AI analyst verdict, -20..+5 (0 when AI is off)
     notes: list[str] = field(default_factory=list)
 
     MAX = {"mtf_alignment": 25, "structure": 20, "liquidity_zones": 20,
            "indicators": 15, "fundamentals": 10, "risk_reward": 10}
 
     @property
-    def total(self) -> float:
+    def engine_total(self) -> float:
         return round(self.mtf_alignment + self.structure + self.liquidity_zones
                      + self.indicators + self.fundamentals + self.risk_reward, 1)
+
+    @property
+    def total(self) -> float:
+        return round(min(100.0, max(0.0, self.engine_total + self.ai_adjustment)), 1)
 
     def to_dict(self) -> dict:
         return {
             "total": self.total,
             "grade": Grade.from_score(self.total).value,
             "parts": {k: {"score": round(getattr(self, k), 1), "max": m} for k, m in self.MAX.items()},
+            "engine_total": self.engine_total,
+            "ai_adjustment": self.ai_adjustment,
             "notes": list(self.notes),
         }
 
@@ -208,6 +215,7 @@ class Opportunity:
     data_as_of: datetime
     data_source: str = ""
     warnings: list[str] = field(default_factory=list)
+    ai_review: dict | None = None
 
     @property
     def grade(self) -> Grade:
@@ -241,4 +249,5 @@ class Opportunity:
             "data_as_of": self.data_as_of.isoformat(),
             "data_source": self.data_source,
             "warnings": self.warnings,
+            "ai_review": self.ai_review,
         }

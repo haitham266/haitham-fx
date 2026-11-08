@@ -54,6 +54,10 @@ interface TraderApi {
     @GET("api/reports/latest") suspend fun latestReport(): Report
     @POST("api/reports/generate") suspend fun generateReport(@Query("refresh") refresh: Boolean = true): Report
 
+    @GET("api/macro") suspend fun macro(): MacroSnapshot
+    @GET("api/ai/brief") suspend fun aiBrief(@Query("symbol") symbol: String): AiBrief
+    @POST("api/ai/brief/refresh") suspend fun refreshAiBrief(@Query("symbol") symbol: String): AiBrief
+
     @POST("api/scan") suspend fun scan(@Query("symbol") symbol: String? = null): ScanSummary
     @GET("api/notifications") suspend fun notifications(@Query("after_id") afterId: Long): List<AppNotification>
 }

@@ -44,7 +44,7 @@ def signal_out(s: dict) -> dict:
         "score_breakdown": p.get("score"), "reasons": p.get("reasons", []),
         "confirmation_conditions": p.get("confirmation_conditions", []),
         "invalidation_conditions": p.get("invalidation_conditions", []),
-        "warnings": p.get("warnings", []), "zone": p.get("zone"),
+        "warnings": p.get("warnings", []), "zone": p.get("zone"), "ai_review": p.get("ai_review"),
         "issued_at": s["issued_at"], "expires_at": s["expires_at"], "updated_at": s["updated_at"],
         "data_as_of": p.get("data_as_of"), "data_source": s["data_source"],
         "filled_at": s["filled_at"], "closed_at": s["closed_at"], "result_r": s["result_r"],
@@ -356,6 +356,46 @@ async def generate_report(refresh: bool = True, st=Depends(state)):
         await st.run_scan()
     async with st.lock:
         return await reports.generate(st.db, now(), kind="manual")
+
+
+# ------------------------------------------------------------------ macro & AI analyst
+@router.get("/macro", dependencies=[Depends(auth)])
+def macro(st=Depends(state)):
+    from ..engine.sessions import kill_zone, next_session_change, session_name
+    t = now()
+    snap = st.macro.snapshot(t)
+    snap["session"] = {"name": session_name(t), "kill_zone": kill_zone(t), "next_change": next_session_change(t).isoformat()}
+    gold = repo.get_analysis(st.db, "XAUUSD")
+    snap["dollar"] = gold["payload"].get("dollar") if gold else None
+    from ..services import llm
+    snap["configured"] = {"alphavantage": bool(st.settings.alphavantage_api_key), "fmp": bool(st.settings.fmp_api_key),
+                          "claude": llm.configured(), "ai_model": llm.describe()}
+    return snap
+
+
+@router.get("/ai/brief", dependencies=[Depends(auth)])
+def ai_brief(symbol: str = "XAUUSD", st=Depends(state)):
+    from ..services import ai_analyst
+    b = ai_analyst.latest_brief(st.db, symbol)
+    if not b:
+        from ..services import llm
+        raise HTTPException(404, "no AI brief yet" if llm.configured() else "AI_NOT_CONFIGURED")
+    return b
+
+
+@router.post("/ai/brief/refresh", dependencies=[Depends(auth)])
+async def ai_brief_refresh(symbol: str = "XAUUSD", st=Depends(state)):
+    from ..services import ai_analyst
+    from ..services import llm
+    if not llm.configured():
+        raise HTTPException(400, "AI_NOT_CONFIGURED")
+    async with st.lock:
+        await st.macro.refresh()
+        await st.refresh_briefs(force=True, symbols=[symbol.upper()])
+    b = ai_analyst.latest_brief(st.db, symbol)
+    if not b:
+        raise HTTPException(503, "AI brief failed — check the server log")
+    return b
 
 
 # ------------------------------------------------------------------ scan & notifications

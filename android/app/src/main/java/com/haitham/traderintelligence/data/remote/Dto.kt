@@ -11,6 +11,8 @@ data class ScoreBreakdown(
     val total: Double = 0.0,
     val grade: String = "C",
     val parts: Map<String, ScorePart> = emptyMap(),
+    val engine_total: Double? = null,
+    val ai_adjustment: Double = 0.0,
     val notes: List<String> = emptyList(),
 )
 
@@ -49,6 +51,7 @@ data class Signal(
     val result_money: Double? = null,
     val tps_hit: Int = 0,
     val events: List<SignalEvent> = emptyList(),
+    val ai_review: AiReview? = null,
 ) {
     val isBuy get() = direction == "BUY"
 }
@@ -168,6 +171,11 @@ data class Analysis(
     val zones: List<Zone> = emptyList(),
     val news: NewsBlock? = null,
     val data_meta: DataMeta? = null,
+    val session: String? = null,
+    val kill_zone: String? = null,
+    val asian_range: AsianRange? = null,
+    val round_levels: List<Double> = emptyList(),
+    val dollar: DollarState? = null,
 )
 
 @Serializable
@@ -276,4 +284,77 @@ data class Health(
     val providers: List<ProviderHealth> = emptyList(),
     val configured_providers: List<String> = emptyList(),
     val execution: String = "",
+)
+
+@Serializable
+data class AiReview(
+    val verdict: String = "",
+    val adjustment: Double = 0.0,
+    val confidence: String = "",
+    val summary: String = "",
+    val drivers: List<String> = emptyList(),
+    val risks: List<String> = emptyList(),
+    val watch: String = "",
+    val model: String? = null,
+    val created_at: String? = null,
+)
+
+@Serializable
+data class AiScenarios(val bullish: String? = null, val bearish: String? = null)
+
+@Serializable
+data class AiBrief(
+    val symbol: String,
+    val bias: String = "NEUTRAL",
+    val confidence: String = "",
+    val headline: String = "",
+    val summary: String = "",
+    val technical: String = "",
+    val macro: String = "",
+    val levels_to_watch: List<String> = emptyList(),
+    val scenarios: AiScenarios = AiScenarios(),
+    val risks: List<String> = emptyList(),
+    val data_as_of: String? = null,
+    val model: String? = null,
+    val created_at: String = "",
+)
+
+@Serializable
+data class AsianRange(val day: String = "", val high: Double = 0.0, val low: Double = 0.0, val swept_high: Boolean = false,
+                      val swept_low: Boolean = false, val reclaimed: Boolean = false, val implies: String? = null)
+
+@Serializable
+data class DollarState(val value: Double = 0.0, val change_pct_24: Double = 0.0, val trend: String = "FLAT",
+                       val ema20: Double = 0.0, val ema50: Double = 0.0)
+
+@Serializable
+data class SeriesPoint(val value: Double = 0.0, val date: String = "", val change_20d: Double? = null, val trend: String? = null)
+
+@Serializable
+data class UsdSentiment(val value: Double = 0.0, val articles: Int = 0, val label: String = "NEUTRAL")
+
+@Serializable
+data class Headline(val time: String = "", val title: String = "", val source: String? = null, val url: String? = null,
+                    val sentiment: Double? = null, val label: String? = null)
+
+@Serializable
+data class SessionInfo(val name: String = "", val kill_zone: String? = null, val next_change: String? = null)
+
+@Serializable
+data class MacroConfigured(val alphavantage: Boolean = false, val fmp: Boolean = false, val claude: Boolean = false)
+
+@Serializable
+data class MacroSnapshot(
+    val us10y: SeriesPoint? = null,
+    val fed_funds: SeriesPoint? = null,
+    val cpi_yoy: SeriesPoint? = null,
+    val usd_sentiment: UsdSentiment? = null,
+    val headlines: List<Headline> = emptyList(),
+    val bias: Map<String, String> = emptyMap(),
+    val notes: Map<String, List<String>> = emptyMap(),
+    val updated: Map<String, String?> = emptyMap(),
+    val errors: Map<String, String?> = emptyMap(),
+    val session: SessionInfo = SessionInfo(),
+    val dollar: DollarState? = null,
+    val configured: MacroConfigured = MacroConfigured(),
 )

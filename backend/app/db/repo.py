@@ -24,6 +24,7 @@ DEFAULT_SETTINGS: dict[str, Any] = {
     "notifications": {"new_signal": True, "entry_zone": True, "filled": True, "near_stop": True,
                       "targets": True, "cancelled": True, "news": True, "news_lead_min": 15},
     "chart": {"source": "tv_oanda", "theme": "dark"},
+    "ai": {"enabled": True, "review_signals": True, "brief_symbols": ["XAUUSD"], "brief_interval_min": 60},
     "management": {"partials": [0.5, 0.3, 0.2], "breakeven_after_tp1": True},
 }
 
@@ -139,10 +140,12 @@ def refresh_signal_status(db: Database, setup_key: str, status: str, score: floa
     """Re-scan of an already issued setup: update its status while it hasn't been filled.
     Entry/SL/TP are frozen at issue time so the history can't be rewritten."""
     db.run("""UPDATE signals SET status=?, score=?, grade=?, updated_at=?,
-              payload=json_set(payload, '$.status', ?, '$.score', json(?), '$.reasons', json(?))
+              payload=json_set(payload, '$.status', ?, '$.score', json(?), '$.reasons', json(?),
+                               '$.warnings', json(?), '$.ai_review', json(?), '$.grade', ?)
               WHERE setup_key=? AND status IN ('PENDING','WATCH','CONFIRMED')""",
            (status, score, grade, iso(utcnow()), status, json.dumps(payload["score"], ensure_ascii=False),
-            json.dumps(payload["reasons"], ensure_ascii=False), setup_key))
+            json.dumps(payload["reasons"], ensure_ascii=False), json.dumps(payload.get("warnings", []), ensure_ascii=False),
+            json.dumps(payload.get("ai_review"), ensure_ascii=False), grade, setup_key))
 
 
 def get_signal(db: Database, signal_id: int) -> dict[str, Any] | None:

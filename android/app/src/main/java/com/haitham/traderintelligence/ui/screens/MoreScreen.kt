@@ -20,6 +20,7 @@ import com.haitham.traderintelligence.ui.theme.LocalTrade
 fun MoreScreen(navigate: (String) -> Unit) {
     Column(Modifier.verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text(tr("المزيد", "More"), style = MaterialTheme.typography.titleLarge)
+        Entry(Icons.Default.AutoAwesome, tr("المحلل الذكي والماكرو", "AI analyst & macro")) { navigate("ai") }
         Entry(Icons.Default.Insights, tr("التحليل اليومي لكل أصل", "Daily analysis per asset")) { navigate("analysis") }
         Entry(Icons.Default.Description, tr("التقرير اليومي", "Daily report")) { navigate("report") }
         Entry(Icons.Default.Calculate, tr("إدارة المخاطر وحاسبة اللوت", "Risk & lot calculator")) { navigate("risk") }

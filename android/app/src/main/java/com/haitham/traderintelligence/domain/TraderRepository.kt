@@ -25,5 +25,8 @@ interface TraderRepository {
     suspend fun latestReport(): Load<Report>
     suspend fun generateReport(): Result<Report>
     suspend fun scan(): Result<ScanSummary>
+    suspend fun macro(): Load<MacroSnapshot>
+    suspend fun aiBrief(symbol: String): Load<AiBrief>
+    suspend fun refreshAiBrief(symbol: String): Result<AiBrief>
     suspend fun newNotifications(afterId: Long): Result<List<AppNotification>>
 }

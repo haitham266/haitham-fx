@@ -85,3 +85,10 @@ def test_journal_flow(client):
     assert client.get("/api/journal?open_only=true").json()[0]["id"] == jid
     assert client.post(f"/api/journal/{jid}/close", json={"pnl": -70}).status_code == 200
     assert client.post(f"/api/journal/{jid}/close", json={"pnl": -70}).status_code == 404
+
+
+def test_macro_and_ai_without_keys(client):
+    m = client.get("/api/macro").json()
+    assert m["configured"]["claude"] in (True, False) and "session" in m
+    r = client.get("/api/ai/brief?symbol=XAUUSD")
+    assert r.status_code == 404

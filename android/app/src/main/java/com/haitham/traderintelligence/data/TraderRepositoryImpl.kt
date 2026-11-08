@@ -86,6 +86,11 @@ class TraderRepositoryImpl(
         db.cache().put(CacheEntity("report", AppJson.encodeToString(Report.serializer(), it), clock()))
     }
     override suspend fun scan() = call { scan() }
+    override suspend fun macro() = cachedLoad("macro", MacroSnapshot.serializer()) { macro() }
+    override suspend fun aiBrief(symbol: String) = cachedLoad("brief:$symbol", AiBrief.serializer()) { aiBrief(symbol) }
+    override suspend fun refreshAiBrief(symbol: String) = call { refreshAiBrief(symbol) }.onSuccess {
+        db.cache().put(CacheEntity("brief:$symbol", AppJson.encodeToString(AiBrief.serializer(), it), clock()))
+    }
     override suspend fun newNotifications(afterId: Long) = call { notifications(afterId) }
 
     companion object {

@@ -144,12 +144,17 @@ private fun Detail(s: Signal, vm: SignalDetailVm) {
                 LinearProgressIndicator(progress = { (p.score / p.max).toFloat().coerceIn(0f, 1f) },
                     modifier = Modifier.fillMaxWidth().padding(top = 4.dp))
             }
+            if (sb.ai_adjustment != 0.0) Row(Modifier.fillMaxWidth().padding(top = 6.dp)) {
+                Text(tr("تعديل المحلل الذكي", "AI adjustment"), modifier = Modifier.weight(1f))
+                Text(Fmt.signed(sb.ai_adjustment, 0), fontFamily = Mono, color = if (sb.ai_adjustment >= 0) tc.buy else tc.sell)
+            }
             sb.notes.forEach { Text("• $it", color = tc.warn, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 6.dp)) }
             Text(tr("التقييم داخلي وليس احتمال ربح مضمون.", "The score is internal, not a probability of profit."),
                  color = tc.muted, style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(top = 8.dp))
         }
     }
 
+    s.ai_review?.let { SectionTitle(tr("رأي المحلل الذكي", "AI analyst verdict")); AiReviewCard(it) }
     BulletSection(tr("سبب الإشارة", "Why this signal"), s.reasons, MaterialTheme.colorScheme.onSurface)
     BulletSection(tr("شروط تأكيد الدخول", "Entry confirmation"), s.confirmation_conditions, tc.buy)
     BulletSection(tr("شروط إلغاء الصفقة", "Invalidation"), s.invalidation_conditions, tc.sell)

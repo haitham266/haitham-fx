@@ -137,27 +137,21 @@ JSON:
 """
 
 
-async def render_ai(facts: dict) -> str:
-    import httpx
-    async with httpx.AsyncClient(timeout=90) as c:
-        r = await c.post("https://api.anthropic.com/v1/messages", headers={
-            "x-api-key": env.anthropic_api_key, "anthropic-version": "2023-06-01",
-            "content-type": "application/json"}, json={
-            "model": env.anthropic_model, "max_tokens": 4000,
-            "messages": [{"role": "user", "content": PROMPT + json.dumps(facts, ensure_ascii=False)}]})
-        r.raise_for_status()
-        data = r.json()
-        return "".join(b.get("text", "") for b in data.get("content", []) if b.get("type") == "text").strip()
+async def render_ai(facts: dict) -> tuple[str, str]:
+    from . import llm
+    return await llm.complete("أنت محلل أسواق مالية يكتب بالعربية الفصحى.",
+                              PROMPT + json.dumps(facts, ensure_ascii=False), 4000)
 
 
 async def generate(db: Database, now: datetime, kind: str = "manual") -> dict:
     facts = build_facts(db, now)
-    use_ai = repo.get_settings(db)["report"]["use_ai"] and bool(env.anthropic_api_key)
+    from . import llm
+    use_ai = repo.get_settings(db)["report"]["use_ai"] and llm.configured()
     generator, content = "template", None
     if use_ai and facts["assets"]:
         try:
-            content = await render_ai(facts)
-            generator = "claude"
+            content, used_model = await render_ai(facts)
+            generator = "ai:" + used_model
         except Exception as e:  # network/quota — never block the report
             log.warning("AI report failed, using template: %s", e)
     if not content:

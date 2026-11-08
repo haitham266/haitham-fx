@@ -62,6 +62,7 @@ fun AppNav(dark: Boolean, startOnSettings: Boolean, openSignalId: Long?, onSigna
             composable("news") { NewsScreen() }
             composable("more") { MoreScreen { nav.navigate(it) } }
             composable("analysis") { AnalysisScreen() }
+            composable("ai") { AiAnalystScreen() }
             composable("report") { ReportScreen() }
             composable("risk") { RiskScreen() }
             composable("history") { HistoryScreen(open) }

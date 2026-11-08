@@ -7,8 +7,9 @@ from datetime import datetime, timedelta
 
 from ..db import repo
 from ..db.database import Database
-from ..engine.detector import DetectorConfig, analyze_asset
+from ..engine.detector import DetectorConfig, MarketContext, analyze_asset
 from ..engine.models import SignalStatus, Timeframe
+from . import ai_analyst
 from .market_data import MarketDataService
 
 log = logging.getLogger(__name__)
@@ -40,9 +41,13 @@ def _tfs(values: list[str]) -> list[Timeframe]:
     return sorted({Timeframe(v) for v in values}, key=order.index)
 
 
-async def scan(db: Database, md: MarketDataService, now: datetime, symbols: list[str] | None = None) -> ScanSummary:
+async def scan(db: Database, md: MarketDataService, now: datetime, symbols: list[str] | None = None,
+               context: MarketContext | None = None) -> ScanSummary:
     settings = repo.get_settings(db)
     cfg = _cfg(settings)
+    ai_cfg = settings["ai"]
+    use_ai = ai_analyst.enabled(ai_cfg) and ai_cfg.get("review_signals", True)
+    macro_view = (context.macro if context else None) or {}
     events = repo.events_between(db, now - timedelta(hours=2), now + timedelta(days=2))
     summary = ScanSummary(now)
     assets = [a for a in repo.list_assets(db, enabled_only=True) if not symbols or a["symbol"] in symbols]
@@ -55,7 +60,7 @@ async def scan(db: Database, md: MarketDataService, now: datetime, symbols: list
             summary.skipped.append(f"{asset['symbol']}: {'; '.join(meta['errors'][:1])}")
             continue
         source = ", ".join(meta["sources"])
-        result = analyze_asset(asset["symbol"], data, setup, events, now, cfg, data_source=source)
+        result = analyze_asset(asset["symbol"], data, setup, events, now, cfg, data_source=source, context=context)
         payload = result.to_dict()
         payload["data_meta"] = {"stale_timeframes": meta["stale"], "errors": meta["errors"], "sources": meta["sources"]}
         repo.save_analysis(db, asset["symbol"], payload, result.as_of)
@@ -68,8 +73,28 @@ async def scan(db: Database, md: MarketDataService, now: datetime, symbols: list
                 opp.warnings.append("بيانات قديمة: " + ", ".join(t.value for t in stale_setup))
             if not asset["spec_verified"]:
                 opp.warnings.append("مواصفات العقد غير مؤكدة — راجعها قبل حساب اللوت")
+            await _apply_ai(db, opp, payload, macro_view, settings, use_ai)
             _store(db, opp, settings, summary)
     return summary
+
+
+async def _apply_ai(db: Database, opp, analysis: dict, macro: dict, settings: dict, use_ai: bool) -> None:
+    """Attach the (cached) AI verdict. New paid reviews only for actionable, non-stale ideas."""
+    review = ai_analyst.get_review(db, opp.setup_key)
+    actionable = opp.status in ACTIONABLE and opp.score.total >= settings["scan"]["min_score_actionable"]
+    if review is None and use_ai and actionable:
+        review = await ai_analyst.review_signal(db, opp.to_dict(), analysis, macro)
+    if not review:
+        return
+    opp.ai_review = review
+    opp.score.ai_adjustment = review["adjustment"]
+    label = {"CONFIRM": "أكّد", "DOWNGRADE": "خفّض تقييم", "REJECT": "رفض"}[review["verdict"]]
+    opp.score.notes.append(f"المحلل الذكي {label} الفكرة ({review['adjustment']:+.0f})")
+    if review["verdict"] == "REJECT":
+        opp.status = SignalStatus.WATCH
+        opp.warnings.append("المحلل الذكي رفض الفكرة: " + review.get("summary", "")[:160])
+    elif opp.status in ACTIONABLE and opp.score.total < settings["scan"]["min_score_actionable"]:
+        opp.status = SignalStatus.WATCH
 
 
 def _store(db: Database, opp, settings: dict, summary: ScanSummary) -> None:
@@ -95,7 +120,8 @@ def _store(db: Database, opp, settings: dict, summary: ScanSummary) -> None:
             db, f"signal:{sid}:new", "NEW_SIGNAL",
             f"فرصة {d} {opp.symbol} ({opp.grade.value}) — {tag}",
             f"دخول {opp.entry:g} | وقف {opp.stop_loss:g} | TP1 {opp.take_profits[0]:g} | "
-            f"تقييم {opp.score.total:.0f}/100 | {opp.timeframe.value}", sid)
+            f"تقييم {opp.score.total:.0f}/100 | {opp.timeframe.value}"
+            + (f" | الذكاء الاصطناعي: {opp.ai_review['verdict']}" if opp.ai_review else ""), sid)
         if opp.status is SignalStatus.CONFIRMED and settings["notifications"]["entry_zone"]:
             repo.add_notification(db, f"signal:{sid}:CONFIRMED", "CONFIRMED",
                                   f"تحقق شرط التأكيد {opp.symbol}",

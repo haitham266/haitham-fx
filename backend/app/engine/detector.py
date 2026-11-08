@@ -14,6 +14,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
+from typing import Any
 
 import numpy as np
 
@@ -23,6 +24,7 @@ from .liquidity import LiquidityPool, Sweep, detect_sweeps, liquidity_pools
 from .models import (Candles, Direction, Opportunity, ScoreBreakdown, SignalStatus, Timeframe,
                      Trend)
 from .news import EconomicEvent, NewsAssessment, assess
+from .sessions import AsianRange, asian_range, kill_zone, near_round, round_levels, session_name
 from .structure import StructureResult, analyze_structure, premium_discount
 from .zones import Zone, fair_value_gaps, order_blocks, tag_confluence
 
@@ -43,6 +45,19 @@ class DetectorConfig:
     pending_distance_atr: float = 2.5
     news_before_min: int = 30
     news_after_min: int = 30
+
+
+@dataclass
+class MarketContext:
+    """Cross-asset / macro context supplied by the services layer (all optional)."""
+    dollar: Any = None                 # dxy.DollarState
+    macro: dict[str, Any] | None = None  # {"bias": {"XAUUSD": "BUY"|"SELL"|None}, "notes": {...}}
+
+    def macro_bias(self, symbol: str):
+        if not self.macro:
+            return None, []
+        b = (self.macro.get("bias") or {}).get(symbol)
+        return (Direction(b) if b else None), list((self.macro.get("notes") or {}).get(symbol, []))
 
 
 @dataclass
@@ -93,6 +108,11 @@ class AssetAnalysis:
     sweeps: list[Sweep] = field(default_factory=list)
     news: NewsAssessment | None = None
     opportunities: list[Opportunity] = field(default_factory=list)
+    session: str = ""
+    kill_zone: str | None = None
+    asian: AsianRange | None = None
+    round_levels: list[float] = field(default_factory=list)
+    dollar: dict | None = None
 
     def to_dict(self) -> dict:
         return {
@@ -107,6 +127,9 @@ class AssetAnalysis:
             "news": ({"blackout": self.news.blackout, "notes": self.news.notes,
                       "events": [e.to_dict() for e in self.news.upcoming]} if self.news else None),
             "opportunities": [o.to_dict() for o in self.opportunities],
+            "session": self.session, "kill_zone": self.kill_zone,
+            "asian_range": self.asian.to_dict() if self.asian else None,
+            "round_levels": self.round_levels, "dollar": self.dollar,
         }
 
 
@@ -159,8 +182,9 @@ def _lower_tf(tf: Timeframe, available) -> Timeframe | None:
 
 def analyze_asset(symbol: str, data: dict[Timeframe, Candles], setup_tfs: list[Timeframe],
                   events: list[EconomicEvent], now: datetime, cfg: DetectorConfig | None = None,
-                  data_source: str = "") -> AssetAnalysis:
+                  data_source: str = "", context: MarketContext | None = None) -> AssetAnalysis:
     cfg = cfg or DetectorConfig()
+    ctx = context or MarketContext()
     usable = {tf: c for tf, c in data.items() if len(c) >= MIN_BARS}
     analyses = {tf: analyze_timeframe(tf, c, cfg.swing_k) for tf, c in usable.items()}
     news = assess(symbol, events, now, cfg.news_before_min, cfg.news_after_min)
@@ -168,6 +192,15 @@ def analyze_asset(symbol: str, data: dict[Timeframe, Candles], setup_tfs: list[T
     first_setup = next((t for t in setup_tfs if t in usable), None)
     bias, strength, _, _ = _bias(analyses, first_setup) if first_setup else (None, 0.0, 0, 0)
     result = AssetAnalysis(symbol, as_of, analyses, bias, strength, news=news)
+    result.session, result.kill_zone = session_name(now), kill_zone(now)
+    intraday = [tf for tf in (Timeframe.M15, Timeframe.M30, Timeframe.H1, Timeframe.M5) if tf in usable]
+    if intraday:
+        result.asian = asian_range(usable[intraday[0]], now)
+    if usable:
+        last_close = float(next(iter(usable.values())).close[-1])
+        result.round_levels = round_levels(last_close)
+    if ctx.dollar is not None:
+        result.dollar = ctx.dollar.to_dict()
 
     # report-level context from the main setup TF
     if first_setup:
@@ -188,7 +221,7 @@ def analyze_asset(symbol: str, data: dict[Timeframe, Candles], setup_tfs: list[T
         directions = [b] if b else [Direction.BUY, Direction.SELL]
         for d in directions:
             opp = _build(symbol, tf, d, usable, analyses, agree if b else 0.0, total, news, now, cfg,
-                         data_source, aligned=b is not None)
+                         data_source, aligned=b is not None, ctx=ctx, extras=result)
             if opp and opp.setup_key not in seen:
                 seen.add(opp.setup_key)
                 result.opportunities.append(opp)
@@ -218,7 +251,9 @@ def _zones(c: Candles, a: TimeframeAnalysis, d: Direction) -> list[Zone]:
 
 
 def _build(symbol, tf, d: Direction, data, analyses, agree_w, total_w, news: NewsAssessment,
-           now: datetime, cfg: DetectorConfig, source: str, aligned: bool) -> Opportunity | None:
+           now: datetime, cfg: DetectorConfig, source: str, aligned: bool,
+           ctx: MarketContext | None = None, extras: AssetAnalysis | None = None) -> Opportunity | None:
+    ctx = ctx or MarketContext()
     c = data[tf]
     a = analyses[tf]
     atr = a.atr
@@ -304,6 +339,14 @@ def _build(symbol, tf, d: Direction, data, analyses, agree_w, total_w, news: New
     if pd_ is not None and ((d is Direction.BUY and pd_ < 0.5) or (d is Direction.SELL and pd_ > 0.5)):
         score.liquidity_zones += 3
         reasons.append("السعر في منطقة " + ("خصم Discount" if d is Direction.BUY else "علاوة Premium"))
+    asian = extras.asian if extras else None
+    if asian and asian.implies() is d:
+        score.liquidity_zones += 3
+        reasons.append(f"سحب سيولة {'قاع' if d is Direction.BUY else 'قمة'} الجلسة الآسيوية ثم العودة للنطاق")
+    rn = near_round(zone.high if d is Direction.BUY else zone.low, atr)
+    if rn is not None:
+        score.liquidity_zones += 2
+        reasons.append(f"المنطقة تتوافق مع مستوى نفسي {rn:g}")
     score.liquidity_zones = min(score.liquidity_zones, 20)
 
     # 4. Indicators (15) — supportive only, never the trigger
@@ -326,9 +369,30 @@ def _build(symbol, tf, d: Direction, data, analyses, agree_w, total_w, news: New
             score.indicators += 5
     score.indicators = min(score.indicators, 15)
 
-    # 5. Fundamentals (10)
-    score.fundamentals = news.score
+    # 5. Fundamentals (10): news risk, plus dollar & macro alignment when that context is available
     score.notes += news.notes
+    macro_dir, macro_notes = ctx.macro_bias(symbol)
+    if ctx.dollar is None and macro_dir is None:
+        score.fundamentals = news.score
+    else:
+        f = news.score * 0.5
+        if ctx.dollar is not None:
+            if ctx.dollar.against(symbol, d):
+                score.notes.append(f"الدولار (DXY) {'صاعد' if ctx.dollar.trend == 'UP' else 'هابط'} عكس الصفقة")
+            else:
+                f += 3
+                if ctx.dollar.trend != "FLAT":
+                    reasons.append(f"مؤشر الدولار {'صاعد' if ctx.dollar.trend == 'UP' else 'هابط'} يدعم الاتجاه")
+        else:
+            f += 1.5
+        if macro_dir is d:
+            f += 2
+            reasons += macro_notes[:1]
+        elif macro_dir is None:
+            f += 1
+        else:
+            score.notes += macro_notes[:1]
+        score.fundamentals = 0.0 if news.blackout else min(f, 10)
 
     # 6. Risk/Reward (10)
     rr2 = rr[1] if len(rr) > 1 else rr[0]
@@ -347,6 +411,11 @@ def _build(symbol, tf, d: Direction, data, analyses, agree_w, total_w, news: New
     if news.blackout:
         status = SignalStatus.WATCH
         warnings.append("فترة حظر أخبار: لا تُفتح صفقات جديدة")
+    if extras is not None:
+        if extras.kill_zone:
+            reasons.append("التوقيت داخل " + ("Kill Zone لندن" if extras.kill_zone == "LONDON_KZ" else "Kill Zone نيويورك"))
+        elif extras.session in ("ASIA", "OFF_HOURS") and tf.minutes <= 60:
+            warnings.append("خارج جلستي لندن ونيويورك: سيولة أقل وحركات كاذبة أكثر")
 
     zone_time = int(c.time[zone.index].astype("int64"))
     key = f"{symbol}:{tf.value}:{d.value}:{zone.kind}:{zone_time}"
