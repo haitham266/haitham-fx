@@ -1,0 +1,59 @@
+"""Runtime configuration from environment variables (never from the repository).
+
+See ../.env.example for every variable. Secrets (API keys, broker credentials) live only in
+the server's environment — the Android app never sees them.
+"""
+from __future__ import annotations
+
+import os
+from dataclasses import dataclass, field
+
+
+def _get(name: str, default: str | None = None) -> str | None:
+    v = os.environ.get(name)
+    return v if v not in (None, "") else default
+
+
+def _int(name: str, default: int) -> int:
+    v = _get(name)
+    return int(v) if v is not None else default
+
+
+@dataclass
+class Settings:
+    app_api_token: str | None = field(default_factory=lambda: _get("APP_API_TOKEN"))
+    database_path: str = field(default_factory=lambda: _get("DATABASE_PATH", "data/trader.db"))
+    log_level: str = field(default_factory=lambda: _get("LOG_LEVEL", "INFO"))
+
+    # data providers, in priority order
+    providers: list[str] = field(default_factory=lambda: (_get("DATA_PROVIDERS", "oanda,forexcom,twelvedata") or "").split(","))
+    oanda_api_token: str | None = field(default_factory=lambda: _get("OANDA_API_TOKEN"))
+    oanda_env: str = field(default_factory=lambda: _get("OANDA_ENV", "practice"))
+    oanda_account_id: str | None = field(default_factory=lambda: _get("OANDA_ACCOUNT_ID"))
+
+    twelvedata_api_key: str | None = field(default_factory=lambda: _get("TWELVEDATA_API_KEY"))
+    twelvedata_credits_per_minute: int = field(default_factory=lambda: _int("TWELVEDATA_CREDITS_PER_MINUTE", 8))
+
+    forexcom_username: str | None = field(default_factory=lambda: _get("FOREXCOM_USERNAME"))
+    forexcom_password: str | None = field(default_factory=lambda: _get("FOREXCOM_PASSWORD"))
+    forexcom_app_key: str | None = field(default_factory=lambda: _get("FOREXCOM_APP_KEY"))
+    forexcom_base_url: str = field(default_factory=lambda: _get("FOREXCOM_BASE_URL", "https://ciapi.cityindex.com/TradingAPI"))
+    forexcom_auth_url: str = field(default_factory=lambda: _get("FOREXCOM_AUTH_URL", "https://ciapi.cityindex.com/v2"))
+
+    calendar_url: str = field(default_factory=lambda: _get(
+        "CALENDAR_URL", "https://nfs.faireconomy.media/ff_calendar_thisweek.json"))
+
+    # optional AI narrative (Claude). Without it, reports use deterministic Arabic templates.
+    anthropic_api_key: str | None = field(default_factory=lambda: _get("ANTHROPIC_API_KEY"))
+    anthropic_model: str = field(default_factory=lambda: _get("ANTHROPIC_MODEL", "claude-sonnet-5-5"))
+
+    # optional Firebase Cloud Messaging (push). Without it, the app polls /api/notifications.
+    fcm_service_account_file: str | None = field(default_factory=lambda: _get("FCM_SERVICE_ACCOUNT_FILE"))
+
+    scan_interval_min: int = field(default_factory=lambda: _int("SCAN_INTERVAL_MIN", 15))
+    track_interval_min: int = field(default_factory=lambda: _int("TRACK_INTERVAL_MIN", 5))
+    calendar_interval_min: int = field(default_factory=lambda: _int("CALENDAR_INTERVAL_MIN", 60))
+    enable_scheduler: bool = field(default_factory=lambda: _get("ENABLE_SCHEDULER", "1") == "1")
+
+
+settings = Settings()

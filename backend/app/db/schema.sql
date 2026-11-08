@@ -1,0 +1,150 @@
+-- TRADER INTELLIGENCE database schema (SQLite). Times are ISO-8601 UTC strings.
+PRAGMA foreign_keys = ON;
+
+CREATE TABLE IF NOT EXISTS schema_version (version INTEGER NOT NULL);
+
+-- Watch-list and per-broker contract specification
+CREATE TABLE IF NOT EXISTS assets (
+    symbol            TEXT PRIMARY KEY,           -- canonical, e.g. XAUUSD
+    display_name      TEXT NOT NULL,
+    asset_class       TEXT NOT NULL,              -- fx | metal | index | crypto | energy
+    enabled           INTEGER NOT NULL DEFAULT 1,
+    favorite          INTEGER NOT NULL DEFAULT 0,
+    priority          INTEGER NOT NULL DEFAULT 0, -- higher = analysed first
+    timeframes        TEXT NOT NULL,              -- JSON list of analysis TFs, e.g. ["D1","H4","H1","M15"]
+    setup_timeframes  TEXT NOT NULL,              -- JSON list of TFs that may produce trades
+    provider_symbols  TEXT NOT NULL,              -- JSON {"twelvedata":"XAU/USD","forexcom":"..."}
+    contract_size     REAL NOT NULL,
+    tick_size         REAL NOT NULL,
+    pip_size          REAL NOT NULL,
+    quote_currency    TEXT NOT NULL,
+    min_lot           REAL NOT NULL DEFAULT 0.01,
+    lot_step          REAL NOT NULL DEFAULT 0.01,
+    max_lot           REAL NOT NULL DEFAULT 100,
+    commission_per_lot REAL NOT NULL DEFAULT 0,
+    typical_spread    REAL NOT NULL DEFAULT 0,    -- price units, used when the feed has no bid/ask
+    spec_verified     INTEGER NOT NULL DEFAULT 0, -- 1 once the user confirmed the broker spec
+    created_at        TEXT NOT NULL
+);
+
+-- Every opportunity ever issued. Rows are immutable except status/outcome columns.
+CREATE TABLE IF NOT EXISTS signals (
+    id              INTEGER PRIMARY KEY AUTOINCREMENT,
+    setup_key       TEXT NOT NULL UNIQUE,         -- de-duplication key
+    symbol          TEXT NOT NULL,
+    direction       TEXT NOT NULL,
+    timeframe       TEXT NOT NULL,
+    status          TEXT NOT NULL,
+    grade           TEXT NOT NULL,
+    score           REAL NOT NULL,
+    market_price    REAL NOT NULL,
+    entry           REAL NOT NULL,
+    stop_loss       REAL NOT NULL,
+    tp1             REAL NOT NULL,
+    tp2             REAL,
+    tp3             REAL,
+    payload         TEXT NOT NULL,                -- full JSON card (reasons, score breakdown...)
+    issued_at       TEXT NOT NULL,
+    expires_at      TEXT NOT NULL,
+    updated_at      TEXT NOT NULL,
+    data_source     TEXT NOT NULL,
+    -- tracking / outcome
+    track_state     TEXT,                          -- JSON TrackState
+    filled_at       TEXT,
+    closed_at       TEXT,
+    result_r        REAL,                          -- after spread/slippage/commission
+    result_money    REAL,
+    tps_hit         INTEGER NOT NULL DEFAULT 0
+);
+CREATE INDEX IF NOT EXISTS ix_signals_status ON signals(status);
+CREATE INDEX IF NOT EXISTS ix_signals_symbol ON signals(symbol, issued_at);
+
+CREATE TABLE IF NOT EXISTS signal_events (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    signal_id   INTEGER NOT NULL REFERENCES signals(id) ON DELETE CASCADE,
+    kind        TEXT NOT NULL,
+    price       REAL,
+    at          TEXT NOT NULL,
+    UNIQUE (signal_id, kind)
+);
+
+-- Outgoing notifications; dedupe_key guarantees one notification per event
+CREATE TABLE IF NOT EXISTS notifications (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    dedupe_key  TEXT NOT NULL UNIQUE,
+    kind        TEXT NOT NULL,
+    title       TEXT NOT NULL,
+    body        TEXT NOT NULL,
+    signal_id   INTEGER,
+    created_at  TEXT NOT NULL,
+    pushed      INTEGER NOT NULL DEFAULT 0
+);
+
+CREATE TABLE IF NOT EXISTS economic_events (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    event_time  TEXT NOT NULL,
+    currency    TEXT NOT NULL,
+    title       TEXT NOT NULL,
+    impact      TEXT NOT NULL,
+    actual      TEXT,
+    forecast    TEXT,
+    previous    TEXT,
+    source      TEXT NOT NULL,
+    UNIQUE (event_time, currency, title)
+);
+
+-- Latest per-asset analysis snapshot (for the daily analysis screen)
+CREATE TABLE IF NOT EXISTS analyses (
+    symbol      TEXT PRIMARY KEY,
+    payload     TEXT NOT NULL,
+    as_of       TEXT NOT NULL,
+    created_at  TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS reports (
+    id           INTEGER PRIMARY KEY AUTOINCREMENT,
+    created_at   TEXT NOT NULL,
+    kind         TEXT NOT NULL,                  -- daily | manual
+    language     TEXT NOT NULL,
+    generator    TEXT NOT NULL,                  -- template | claude
+    content      TEXT NOT NULL,                  -- markdown
+    data         TEXT NOT NULL,                  -- JSON facts the text was built from
+    data_as_of   TEXT
+);
+
+CREATE TABLE IF NOT EXISTS provider_health (
+    provider     TEXT PRIMARY KEY,
+    ok           INTEGER NOT NULL,
+    last_success TEXT,
+    last_error   TEXT,
+    last_error_at TEXT,
+    calls_today  INTEGER NOT NULL DEFAULT 0,
+    day          TEXT
+);
+
+CREATE TABLE IF NOT EXISTS settings (
+    key   TEXT PRIMARY KEY,
+    value TEXT NOT NULL                          -- JSON
+);
+
+CREATE TABLE IF NOT EXISTS devices (
+    token      TEXT PRIMARY KEY,
+    platform   TEXT NOT NULL,
+    created_at TEXT NOT NULL
+);
+
+-- Trades the user actually took (manual journal for the risk page)
+CREATE TABLE IF NOT EXISTS journal (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    signal_id   INTEGER REFERENCES signals(id),
+    symbol      TEXT NOT NULL,
+    direction   TEXT NOT NULL,
+    lots        REAL NOT NULL,
+    entry       REAL NOT NULL,
+    stop_loss   REAL NOT NULL,
+    risk_amount REAL NOT NULL,
+    opened_at   TEXT NOT NULL,
+    closed_at   TEXT,
+    pnl         REAL,
+    note        TEXT
+);
