@@ -137,8 +137,10 @@ private fun Scenarios(a: Analysis) {
     val main = a.timeframes["H1"] ?: a.timeframes.values.firstOrNull()
     val hi = main?.last_swing_high
     val lo = main?.last_swing_low
-    val bsl = a.liquidity.filter { it.side == "BSL" }.minByOrNull { it.price }?.price
-    val ssl = a.liquidity.filter { it.side == "SSL" }.maxByOrNull { it.price }?.price
+    // the target after a break is the NEXT pool beyond the broken level, not the level itself
+    val tol = (main?.atr ?: 0.0) * 0.5
+    val bsl = hi?.let { h -> a.liquidity.filter { it.side == "BSL" && it.price > h + tol }.minByOrNull { it.price }?.price }
+    val ssl = lo?.let { l -> a.liquidity.filter { it.side == "SSL" && it.price < l - tol }.maxByOrNull { it.price }?.price }
     TCard(Modifier.fillMaxWidth(), accent = tc.buy) {
         Text(tr("السيناريو الصاعد", "Bullish scenario"), color = tc.buy, fontWeight = FontWeight.Bold)
         Text(tr("إذا أغلق السعر فوق آخر قمة ", "If price closes above the last swing high ") + Fmt.price(hi) +
