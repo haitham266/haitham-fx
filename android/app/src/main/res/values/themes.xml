@@ -1,0 +1,7 @@
+<resources>
+    <style name="Theme.TraderIntelligence" parent="android:Theme.Material.NoActionBar">
+        <item name="android:statusBarColor">#FF0B0B12</item>
+        <item name="android:navigationBarColor">#FF0B0B12</item>
+        <item name="android:windowBackground">@color/bg</item>
+    </style>
+</resources>

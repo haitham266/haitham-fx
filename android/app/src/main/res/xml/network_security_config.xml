@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The backend runs on the user's own laptop (LAN IP or Tailscale 100.x address) without TLS.
+     Cleartext is therefore allowed; use HTTPS (e.g. Tailscale Serve / reverse proxy) when exposing
+     the server beyond your private network. -->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true">
+        <trust-anchors>
+            <certificates src="system" />
+        </trust-anchors>
+    </base-config>
+</network-security-config>
