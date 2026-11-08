@@ -73,14 +73,34 @@ class FakeClient:
 def test_macro_service_respects_ttl_and_survives_failures():
     db = Database(":memory:")
     c = FakeClient()
-    svc = MacroService(db, c)
+    svc = MacroService(db, c, spacing=0)
     r1 = asyncio.run(svc.refresh(NOW))
-    assert r1["us10y"] == "ok" and r1["fmp_news"].startswith("error")
+    assert r1["us10y"] == "ok" and "fmp_news" not in r1, "FMP news is off (402 on free plan)"
     n = len(c.calls)
     asyncio.run(svc.refresh(NOW + timedelta(minutes=10)))
     assert len(c.calls) == n, "nothing is due again within TTL"
     snap = svc.snapshot(NOW)
-    assert snap["us10y"]["value"] == 4.1 and "fmp_news" in snap["errors"]
+    assert snap["us10y"]["value"] == 4.1 and not snap["errors"]
+
+
+class FlakyClient(FakeClient):
+    async def av(self, function, **p):
+        self.calls.append(function)
+        if function == "CPI":
+            raise ProviderError("Please consider spreading out your free API requests")
+        return {"feed": []} if function == "NEWS_SENTIMENT" else {"data": [{"date": "2026-11-06", "value": "4.1"}]}
+
+
+def test_failed_macro_series_retries_after_10_minutes_not_ttl():
+    db = Database(":memory:")
+    c = FlakyClient()
+    svc = MacroService(db, c, spacing=0)
+    asyncio.run(svc.refresh(NOW))
+    assert "cpi" in svc.snapshot(NOW)["errors"]
+    asyncio.run(svc.refresh(NOW + timedelta(minutes=5)))
+    assert c.calls.count("CPI") == 1
+    asyncio.run(svc.refresh(NOW + timedelta(minutes=11)))
+    assert c.calls.count("CPI") == 2
 
 
 def test_ai_review_validation_bounds_and_json_extraction():

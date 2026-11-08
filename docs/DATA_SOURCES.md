@@ -30,7 +30,8 @@ Implement `DataProvider` (`backend/app/providers/base.py`): `configured()`, `sup
 
 ## Macro (gold / USD)
 - **Alpha Vantage** (free key, 25 calls/day): `TREASURY_YIELD` 10-year daily, `FEDERAL_FUNDS_RATE`, `CPI`, `NEWS_SENTIMENT` (per-ticker sentiment incl. `FOREX:USD`). The app spends ≈18 calls/day (TTL cache in `macro_cache`).
-- **FMP** (free key): `/stable/treasury-rates` as yield fallback, `/stable/news/forex-latest` headlines. Endpoints unavailable on a plan are skipped and reported.
+- **FMP** (free key): `/stable/treasury-rates` as yield fallback. `/stable/news/forex-latest` returns HTTP 402 on the free plan, so it is disabled (`FMP_NEWS_ENABLED` in `services/macro.py`).
+- Alpha Vantage calls are spaced 1.5 s apart (the free tier rejects bursts); a failed series is retried after 10 minutes.
 - **Synthetic DXY** from six OANDA pairs (ICE formula) — no extra subscription.
 - Sessions (Asia range, London/NY kill zones) and psychological round numbers are computed locally.
 

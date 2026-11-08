@@ -6,6 +6,7 @@ news sentiment every 2h (12)  ->  18 calls/day. FMP is used for yields fallback 
 """
 from __future__ import annotations
 
+import asyncio
 import json
 import logging
 from datetime import datetime, timedelta, timezone
@@ -19,6 +20,10 @@ log = logging.getLogger(__name__)
 
 TTL = {"us10y": timedelta(hours=6), "fed": timedelta(hours=24), "cpi": timedelta(hours=24),
        "av_news": timedelta(hours=2), "fmp_news": timedelta(hours=1)}
+RETRY_AFTER_ERROR = timedelta(minutes=10)
+AV_SPACING_S = 1.5          # Alpha Vantage free tier rejects bursts (max ~1 request/second)
+# FMP's forex news endpoint returns HTTP 402 on the free plan; it is only called when enabled.
+FMP_NEWS_ENABLED = False
 
 METALS = ("XAUUSD", "XAGUSD")
 INDICES = ("NAS100", "US500", "US30")
@@ -48,16 +53,18 @@ def _put(db: Database, key: str, payload=None, error: str | None = None, at: dat
 
 
 class MacroService:
-    def __init__(self, db: Database, client: MacroClient):
+    def __init__(self, db: Database, client: MacroClient, spacing: float = AV_SPACING_S):
         self.db = db
         self.client = client
+        self.spacing = spacing
         _ensure_table(db)
 
     def _due(self, key: str, now: datetime) -> bool:
         row = _get(self.db, key)
         if row is None or row["fetched_at"] is None:
             return True
-        return now - parse_iso(row["fetched_at"]) >= TTL[key]
+        wait = TTL[key] if row["ok"] else min(TTL[key], RETRY_AFTER_ERROR)
+        return now - parse_iso(row["fetched_at"]) >= wait
 
     async def refresh(self, now: datetime | None = None) -> dict:
         now = now or datetime.now(timezone.utc)
@@ -66,10 +73,17 @@ class MacroService:
             "cpi": lambda: self._series("CPI", interval="monthly"), "av_news": self._av_news,
             "fmp_news": self._fmp_news,
         }
+        if not FMP_NEWS_ENABLED:
+            jobs.pop("fmp_news")
         done = {}
+        av_used = False
         for key, fn in jobs.items():
             if not self._due(key, now):
                 continue
+            if key != "fmp_news":
+                if av_used:
+                    await asyncio.sleep(self.spacing)
+                av_used = True
             try:
                 _put(self.db, key, await fn(), at=now)
                 done[key] = "ok"
@@ -100,7 +114,7 @@ class MacroService:
     # ------------------------------------------------------------------ view
     def snapshot(self, now: datetime | None = None) -> dict:
         now = now or datetime.now(timezone.utc)
-        rows = {k: _get(self.db, k) for k in TTL}
+        rows = {k: _get(self.db, k) for k in TTL if FMP_NEWS_ENABLED or k != "fmp_news"}
         data = {k: (json.loads(r["payload"]) if r and r["payload"] else None) for k, r in rows.items()}
         return build_view(data, now, updated={k: r["fetched_at"] for k, r in rows.items() if r},
                           errors={k: r["error"] for k, r in rows.items() if r and r["error"]})
