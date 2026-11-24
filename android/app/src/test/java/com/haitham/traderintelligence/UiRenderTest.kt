@@ -35,7 +35,7 @@ class UiRenderTest {
         val view = compose.activity.window.decorView
         val bitmap = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
         compose.runOnUiThread { view.draw(android.graphics.Canvas(bitmap)) }
-        File("/downloads/" + name + ".png").outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        File(System.getenv("TI_RENDER_DIR") ?: "build/visual-tests").apply { mkdirs() }.resolve(name + ".png").outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
     }
     @Test fun signalCard() {
         compose.setContent {
