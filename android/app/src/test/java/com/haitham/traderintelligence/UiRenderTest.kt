@@ -156,7 +156,7 @@ class UiRenderTest {
         compose.onNodeWithText("مزودو الإشارات").assertExists()
         compose.onNodeWithText("Haitham Target Trend").assertExists()
         save("signal-providers")
-        compose.onNodeWithText("فتح المزود").performClick()
+        compose.onAllNodesWithText("فتح المزود")[0].performClick()
         org.junit.Assert.assertEquals("haitham-target-trend",selected)
     }
     @Test fun providerRegistryIsExtensible() {

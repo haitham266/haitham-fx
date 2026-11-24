@@ -1,0 +1,1 @@
+{"provider_id": "haitham_iron_stops", "symbol": "XAUUSD", "strategy_timeframe": "M15_M30", "scheduled_at": "2026-11-24T04:00:00+00:00", "window_ends_at": "2026-11-24T04:15:00+00:00", "next_scheduled_at": "2026-11-25T05:00:00+00:00", "review_only": true, "signal": null, "state": "waiting_for_slot"}

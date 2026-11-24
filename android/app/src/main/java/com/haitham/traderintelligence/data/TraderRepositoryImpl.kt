@@ -75,6 +75,8 @@ class TraderRepositoryImpl(
     override suspend fun performance(days: Int?, assetClass: String?, symbol: String?) =
         cachedLoad("perf:$days:$assetClass:$symbol", Performance.serializer()) { performance(days, symbol, assetClass) }
     override suspend fun analyses() = cachedLoad("analyses", ListSerializer(Analysis.serializer())) { analyses() }
+    override suspend fun strategyProviders() = call { strategyProviders() }
+    override suspend fun strategyProviderCurrent(id: String) = call { strategyProviderCurrent(id) }
     override suspend fun currentSetups() = call { currentSetups() }
     override suspend fun signalChart(id: Long) = call { signalChart(id) }
     override suspend fun candles(symbol: String, tf: String, limit: Int) = call { candles(symbol, tf, limit) }

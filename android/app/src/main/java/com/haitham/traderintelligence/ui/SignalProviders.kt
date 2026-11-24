@@ -23,4 +23,11 @@ val SIGNAL_PROVIDERS = listOf(
         descriptionEn="Current indicator setup, new recommendations, charts and statistics.",
         workspace={ dark, signalId, handled -> ProviderWorkspace(dark,false,signalId,handled) },
     ),
+    SignalProvider(
+        id="haitham_iron_stops", name="Haitham Iron Stops", methodKeys=setOf("haitham_iron_stops"),
+        subtitleAr="الذهب · صفقة واحدة · هدف واحد", subtitleEn="Gold · One trade · One target",
+        descriptionAr="اتجاه MACD/SAR على M15، وتنفيذ على M30. وقف واحد وهدف واحد.",
+        descriptionEn="M15 MACD/SAR direction with M30 execution. One stop and one target.",
+        workspace={ _, _, _ -> com.haitham.traderintelligence.ui.screens.IronStopsScreen() },
+    ),
 )

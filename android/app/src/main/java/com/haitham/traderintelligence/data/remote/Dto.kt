@@ -400,3 +400,22 @@ data class CurrentSetup(val timeframe: String, val signal_time: Long, val direct
     val as_of: String, val source: String, val stale: Boolean = false, val chart: SignalChartSnapshot)
 @Serializable
 data class CurrentSetups(val symbol: String = "XAUUSD", val setups: List<CurrentSetup> = emptyList())
+
+@Serializable
+data class StrategyProviderDescriptor(val id: String, val name: String, val mode: String,
+    val strategy_timeframe: String, val indicator_timeframe: String, val execution_timeframe: String,
+    val target_count: Int, val review_only: Boolean = true)
+@Serializable
+data class StrategyProviderList(val providers: List<StrategyProviderDescriptor> = emptyList())
+@Serializable
+data class IronStopsSignal(val setup_key: String, val strategy: String, val timeframe: String,
+    val timeframe_label: String, val direction: String, val entry: Double, val stop_loss: Double,
+    val take_profits: List<Double>, val targets_hit: List<Boolean> = emptyList(),
+    val risk_reward: List<Double> = emptyList(), val issued_at: String, val data_as_of: String,
+    val data_source: String, val direction_source: String, val is_default_buy: Boolean,
+    val reference_bar_open: Double, val range_mean: Double, val sl_multiple: Double,
+    val tp_multiple: Double, val warnings: List<String> = emptyList())
+@Serializable
+data class IronStopsCurrent(val provider_id: String, val symbol: String, val strategy_timeframe: String,
+    val state: String, val scheduled_at: String? = null, val window_ends_at: String? = null,
+    val next_scheduled_at: String? = null, val signal: IronStopsSignal? = null)
