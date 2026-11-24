@@ -13,6 +13,7 @@ interface TraderRepository {
     suspend fun performance(days: Int?, assetClass: String?, symbol: String? = null): Load<Performance>
     suspend fun analyses(): Load<List<Analysis>>
     suspend fun strategyProviders(): Result<StrategyProviderList>
+    suspend fun strategyProviderHistory(id: String): Result<IronStopsHistory>
     suspend fun strategyProviderCurrent(id: String): Result<IronStopsCurrent>
     suspend fun currentSetups(): Result<CurrentSetups>
     suspend fun signalChart(id: Long): Result<SignalChartSnapshot>

@@ -63,4 +63,34 @@ class IronStopsUiTest {
   assertNull(validIronTrade(good.copy(signal=s.copy(entry=Double.NaN))))
   assertNull(validIronTrade(good.copy(signal=s.copy(strategy="other"))))
  }
+ @Test fun channelImportedCards() {
+  fun resource(n:String)=javaClass.classLoader!!.getResourceAsStream("iron-stops/$n.json")!!.bufferedReader().readText()
+  val c=AppJson.decodeFromString(IronStopsCurrent.serializer(),resource("channel_current"))
+  val h=AppJson.decodeFromString(IronStopsHistory.serializer(),resource("channel_history"))
+  assertNotNull(validIronTrade(c))
+  assertEquals(null,c.signal!!.is_default_buy)
+  assertEquals(null,c.signal!!.reference_bar_open)
+  assertTrue(h.trades.all { validHistoryTrade(it) })
+  assertNull(validIronTrade(c.copy(signal=h.trades[1])))
+  assertEquals(null,h.trades[1].targets_hit.single())
+  compose.setContent { CompositionLocalProvider(LocalArabic provides true,LocalLayoutDirection provides LayoutDirection.Rtl) {
+   TraderTheme(true) {Surface { IronStopsContent(Result.success(c),Result.success(h)) {} }}
+  }}
+  compose.onAllNodesWithText("التوصية #1").assertCountEquals(2)
+  compose.onNodeWithText("العائد إلى المخاطرة").assertDoesNotExist()
+  compose.onNodeWithText("الموعد القادم").assertDoesNotExist()
+  fun capture(name:String) {
+   compose.waitForIdle()
+   val v=compose.activity.window.decorView
+   val b=Bitmap.createBitmap(v.width,v.height,Bitmap.Config.ARGB_8888)
+   compose.runOnUiThread {v.draw(android.graphics.Canvas(b))}
+   File("build/visual-tests/iron-stops").resolve("$name.png").outputStream().use{b.compress(Bitmap.CompressFormat.PNG,100,it)}
+  }
+  capture("channel_open")
+  compose.onNodeWithText("التوصية #2").performScrollTo()
+  compose.onNodeWithText("أغلقت بربح حسب القناة").assertExists()
+  compose.onNodeWithText("19.49",substring=true).performScrollTo()
+  capture("channel_closed")
+ }
+
 }

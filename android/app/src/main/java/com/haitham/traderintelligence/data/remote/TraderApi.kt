@@ -48,6 +48,9 @@ interface TraderApi {
     @GET("api/strategy-providers/{id}/current")
     suspend fun strategyProviderCurrent(@Path("id") id: String): IronStopsCurrent
 
+    @GET("api/strategy-providers/{id}/history")
+    suspend fun strategyProviderHistory(@Path("id") id: String): IronStopsHistory
+
     @GET("api/current-setups") suspend fun currentSetups(): CurrentSetups
 
     @GET("api/candles/{symbol}")

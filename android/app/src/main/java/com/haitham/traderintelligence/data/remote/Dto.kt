@@ -410,12 +410,27 @@ data class StrategyProviderList(val providers: List<StrategyProviderDescriptor> 
 @Serializable
 data class IronStopsSignal(val setup_key: String, val strategy: String, val timeframe: String,
     val timeframe_label: String, val direction: String, val entry: Double, val stop_loss: Double,
-    val take_profits: List<Double>, val targets_hit: List<Boolean> = emptyList(),
-    val risk_reward: List<Double> = emptyList(), val issued_at: String, val data_as_of: String,
-    val data_source: String, val direction_source: String, val is_default_buy: Boolean,
-    val reference_bar_open: Double, val range_mean: Double, val sl_multiple: Double,
-    val tp_multiple: Double, val warnings: List<String> = emptyList())
+    val take_profits: List<Double>, val targets_hit: List<Boolean?> = emptyList(),
+    val risk_reward: List<Double> = emptyList(), val issued_at: String? = null, val data_as_of: String? = null,
+    val data_source: String, val direction_source: String, val is_default_buy: Boolean? = null,
+    val reference_bar_open: Double? = null, val range_mean: Double? = null, val sl_multiple: Double? = null,
+    val tp_multiple: Double? = null, val warnings: List<String> = emptyList(),
+    val source_kind: String? = null, val source_label: String? = null,
+    val recommendation_number: String? = null, val status: String? = null,
+    val status_provenance: String? = null, val posted_open_local: String? = null,
+    val source_timezone: String? = null, val source_event_at: String? = null, val received_at: String? = null,
+    val reported_close: IronReportedClose? = null, val reported_points: Double? = null,
+    val reported_money: Double? = null, val reported_currency_symbol: String? = null)
+@Serializable
+data class IronReportedClose(val posted_close_local: String? = null, val reported_outcome: String? = null,
+    val reported_points: Double? = null, val reported_money: Double? = null,
+    val reported_currency_symbol: String? = null, val currency_code: String? = null,
+    val exit_price: Double? = null, val target_hit: Boolean? = null, val evidence_note: String? = null)
+@Serializable
+data class IronStopsHistory(val provider_id: String, val source_label: String? = null,
+    val trades: List<IronStopsSignal> = emptyList())
 @Serializable
 data class IronStopsCurrent(val provider_id: String, val symbol: String, val strategy_timeframe: String,
     val state: String, val scheduled_at: String? = null, val window_ends_at: String? = null,
-    val next_scheduled_at: String? = null, val signal: IronStopsSignal? = null)
+    val next_scheduled_at: String? = null, val signal: IronStopsSignal? = null,
+    val source_kind: String? = null, val source_label: String? = null, val automation_status: String? = null)
