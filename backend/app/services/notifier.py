@@ -81,7 +81,10 @@ class FcmSender:
                     msg = {"message": {"token": t,
                                        "notification": {"title": r["title"], "body": r["body"]},
                                        "data": {"id": str(r["id"]), "kind": r["kind"],
-                                                "signal_id": str(r["signal_id"] or "")},
+                                                "signal_id": str(r["signal_id"] or ""),
+                                                "provider_id": r.get("provider_id") or "",
+                                                "source_trade_key": r.get("source_trade_key") or "",
+                                                "event_type": r.get("event_type") or ""},
                                        "android": {"priority": "high"}}}
                     resp = await c.post(url, json=msg, headers={"Authorization": f"Bearer {token}"})
                     if resp.status_code == 404:

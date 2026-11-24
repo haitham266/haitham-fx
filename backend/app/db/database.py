@@ -25,7 +25,13 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Iterator
 
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2
+
+# Columns added after SCHEMA_VERSION 1. migrate() creates fresh databases with the full schema
+# and upgrades existing ones with these idempotent ALTERs (migrate never drops or rewrites data).
+_ADDITIVE_COLUMNS: dict[str, list[tuple[str, str]]] = {
+    "notifications": [("provider_id", "TEXT"), ("source_trade_key", "TEXT"), ("event_type", "TEXT")],
+}
 _SQLITE_SCHEMA = Path(__file__).with_name("schema.sql")
 _PG_SCHEMA = Path(__file__).with_name("schema_pg.sql")
 _PG_SCHEMES = ("postgres://", "postgresql://")
@@ -150,6 +156,11 @@ class Database(_BaseDB):
     def migrate(self) -> None:
         with self._lock:
             self._conn.executescript(_SQLITE_SCHEMA.read_text(encoding="utf-8"))
+            for table, cols in _ADDITIVE_COLUMNS.items():
+                have = {r[1] for r in self._conn.execute(f"PRAGMA table_info({table})")}
+                for name, coltype in cols:
+                    if name not in have:
+                        self._conn.execute(f"ALTER TABLE {table} ADD COLUMN {name} {coltype}")
             row = self._conn.execute("SELECT version FROM schema_version").fetchone()
             if row is None:
                 self._conn.execute("INSERT INTO schema_version(version) VALUES (?)", (SCHEMA_VERSION,))
@@ -220,11 +231,14 @@ class PostgresDatabase(_BaseDB):
             self._conn.execute("BEGIN")
 
     def migrate(self) -> None:
-        """Create missing tables (idempotent). Never alters or drops existing data."""
+        """Create missing tables/columns (idempotent). Never alters or drops existing data."""
         sql = _PG_SCHEMA.read_text(encoding="utf-8")
         with self.tx() as t:
             t.execute("SELECT pg_advisory_xact_lock(727001)")  # serialise concurrent boots
             self._conn.execute(sql)
+            for table, cols in _ADDITIVE_COLUMNS.items():
+                for name, coltype in cols:
+                    t.execute(f"ALTER TABLE {table} ADD COLUMN IF NOT EXISTS {name} {coltype}")
             if t.execute("SELECT 1 FROM schema_version").fetchone() is None:
                 t.execute("INSERT INTO schema_version(version) VALUES (?)", (SCHEMA_VERSION,))
 

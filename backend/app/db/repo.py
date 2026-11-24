@@ -325,10 +325,40 @@ def closed_results(db: Database, *, symbol: str | None = None, since: datetime |
 
 # ---------------------------------------------------------------- notifications
 def add_notification(db: Database, dedupe_key: str, kind: str, title: str, body: str,
-                     signal_id: int | None = None) -> int | None:
-    return db.insert_id("""INSERT INTO notifications(dedupe_key, kind, title, body, signal_id, created_at)
-                           VALUES (?,?,?,?,?,?) ON CONFLICT(dedupe_key) DO NOTHING""",
-                        (dedupe_key, kind, title, body, signal_id, iso(utcnow())))
+                     signal_id: int | None = None, *, provider_id: str | None = None,
+                     source_trade_key: str | None = None, event_type: str | None = None) -> int | None:
+    """Queue one notification. provider_id/source_trade_key/event_type are the additive
+    provider-attribution envelope (null on rows written before it existed)."""
+    return db.insert_id("""INSERT INTO notifications(dedupe_key, kind, title, body, signal_id, created_at,
+                                                      provider_id, source_trade_key, event_type)
+                           VALUES (?,?,?,?,?,?,?,?,?) ON CONFLICT(dedupe_key) DO NOTHING""",
+                        (dedupe_key, kind, title, body, signal_id, iso(utcnow()),
+                         provider_id, source_trade_key, event_type))
+
+
+# ---------------------------------------------------------------- runtime key/value (internal state, never user settings)
+def get_runtime(db: Database, key: str) -> dict | None:
+    row = db.one("SELECT value FROM settings WHERE key=?", (key,))
+    return json.loads(row["value"]) if row else None
+
+
+def set_runtime(db: Database, key: str, value: dict) -> None:
+    db.run("INSERT INTO settings(key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value=excluded.value",
+           (key, json.dumps(value, ensure_ascii=False)))
+
+
+# ---------------------------------------------------------------- iron channel receiver events
+def quarantined_channel_events(db: Database, limit: int = 50) -> list[dict]:
+    """Events needing owner review: unparsable posts and edit conflicts (not daily reports)."""
+    return [dict(r) for r in db.q(
+        "SELECT id, update_id, message_id, kind, telegram_at, parse_status, event_type,"
+        " source_trade_key, quarantine_reason, received_at FROM iron_channel_events"
+        " WHERE parse_status IN ('quarantined','conflict') ORDER BY id DESC LIMIT ?", (limit,))]
+
+
+def channel_events(db: Database, limit: int = 100) -> list[dict]:
+    return [dict(r) for r in db.q(
+        "SELECT * FROM iron_channel_events ORDER BY id DESC LIMIT ?", (limit,))]
 
 
 def notifications_after(db: Database, after_id: int, limit: int = 100) -> list[dict]:

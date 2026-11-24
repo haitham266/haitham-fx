@@ -72,6 +72,12 @@ class Settings:
     reset_sender_email: str | None = field(default_factory=lambda: _get("RESET_SENDER_EMAIL"))
     auth_token_ttl_days: int = field(default_factory=lambda: _int("AUTH_TOKEN_TTL_DAYS", 30))
 
+    # Iron Stops Telegram channel receiver (owner's goldhotzone channel). Off by default:
+    # enabling consumes channel updates via getUpdates, so flip it on only with owner approval.
+    iron_receiver_enabled: bool = field(default_factory=lambda: _get("IRON_RECEIVER_ENABLED", "0") == "1")
+    iron_receiver_bot_token: str | None = field(default_factory=lambda: _get("IRON_RECEIVER_BOT_TOKEN"))
+    iron_receiver_poll_sec: int = field(default_factory=lambda: _int("IRON_RECEIVER_POLL_SEC", 25))
+
     scan_interval_min: int = field(default_factory=lambda: _int("SCAN_INTERVAL_MIN", 15))
     track_interval_min: int = field(default_factory=lambda: _int("TRACK_INTERVAL_MIN", 5))
     calendar_interval_min: int = field(default_factory=lambda: _int("CALENDAR_INTERVAL_MIN", 60))

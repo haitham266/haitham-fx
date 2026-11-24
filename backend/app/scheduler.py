@@ -29,6 +29,8 @@ class Scheduler:
             asyncio.create_task(self._loop("scan", self.scan, None, initial=5)),
             asyncio.create_task(self._loop("track", self.track, s.track_interval_min * 60, initial=30)),
             asyncio.create_task(self._loop("push", self.push, 60, initial=40)),
+            asyncio.create_task(self._loop("iron_receiver", self.iron_receiver,
+                                           s.iron_receiver_poll_sec, initial=10)),
             asyncio.create_task(self._loop("daily_report", self.daily_report, 60, initial=60)),
         ]
 
@@ -79,6 +81,10 @@ class Scheduler:
         from .services.notifier import fcm, queue_news_alerts
         queue_news_alerts(self.state.db, datetime.now(timezone.utc))
         await fcm.push_pending(self.state.db)
+
+    async def iron_receiver(self):
+        from .services.iron_receiver import poll_once
+        await poll_once(self.state.db, self.state.settings)
 
     async def daily_report(self):
         from .services.reports import generate

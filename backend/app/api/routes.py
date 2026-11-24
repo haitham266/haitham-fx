@@ -477,3 +477,10 @@ def iron_stops_channel_current(st=Depends(state)):
 def iron_stops_channel_history(st=Depends(state)):
     from ..services.iron_stops_channel import history
     return history(st.db)
+
+
+@router.get("/strategy-providers/haitham_iron_stops/receiver/status", dependencies=[Depends(require_admin)])
+def iron_stops_receiver_status(st=Depends(state)):
+    """Read-only receiver state and the quarantine/conflict review list."""
+    from ..services.iron_receiver import receiver_status
+    return receiver_status(st.db)

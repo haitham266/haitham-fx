@@ -68,7 +68,10 @@ CREATE TABLE IF NOT EXISTS signal_events (
     UNIQUE (signal_id, kind)
 );
 
--- Outgoing notifications; dedupe_key guarantees one notification per event
+-- Outgoing notifications; dedupe_key guarantees one notification per event.
+-- provider_id/source_trade_key/event_type: additive provider-attribution envelope
+-- (null on rows written before it existed). Existing databases get these columns
+-- through the additive migration in database.py, not from this file.
 CREATE TABLE IF NOT EXISTS notifications (
     id          INTEGER PRIMARY KEY AUTOINCREMENT,
     dedupe_key  TEXT NOT NULL UNIQUE,
@@ -77,8 +80,32 @@ CREATE TABLE IF NOT EXISTS notifications (
     body        TEXT NOT NULL,
     signal_id   INTEGER,
     created_at  TEXT NOT NULL,
-    pushed      INTEGER NOT NULL DEFAULT 0
+    pushed      INTEGER NOT NULL DEFAULT 0,
+    provider_id      TEXT,
+    source_trade_key TEXT,
+    event_type       TEXT
 );
+
+-- Iron Stops Telegram receiver: one durable row per consumed update from the single
+-- allowlisted channel. update_id UNIQUE is the exactly-once guarantee; quarantined and
+-- conflict rows wait for owner review, never guessed.
+CREATE TABLE IF NOT EXISTS iron_channel_events (
+    id                INTEGER PRIMARY KEY AUTOINCREMENT,
+    update_id         INTEGER NOT NULL UNIQUE,
+    channel_id        INTEGER NOT NULL,
+    message_id        INTEGER NOT NULL,
+    kind              TEXT NOT NULL,           -- channel_post | edited_channel_post
+    telegram_at       TEXT NOT NULL,           -- Telegram transport timestamp, UTC
+    text_raw          TEXT,
+    parse_status      TEXT NOT NULL,           -- applied | quarantined | conflict | ignored | duplicate
+    event_type        TEXT,
+    source_trade_key  TEXT,
+    payload           TEXT,                    -- parsed event JSON
+    quarantine_reason TEXT,
+    notified          INTEGER NOT NULL DEFAULT 0,
+    received_at       TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS ix_iron_channel_events_msg ON iron_channel_events(channel_id, message_id);
 
 CREATE TABLE IF NOT EXISTS economic_events (
     id          INTEGER PRIMARY KEY AUTOINCREMENT,

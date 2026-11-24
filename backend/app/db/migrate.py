@@ -29,13 +29,13 @@ MIGRATION_MARKER = "sqlite_migration"
 TABLES: list[tuple[str, str]] = [
     ("assets", "symbol"), ("signals", "id"), ("signal_events", "id"), ("notifications", "id"),
     ("economic_events", "id"), ("analyses", "symbol"), ("reports", "id"), ("provider_health", "provider"),
-    ("settings", "key"), ("devices", "token"), ("journal", "id"), ("macro_cache", "key"),
+    ("settings", "key"), ("iron_channel_events", "id"), ("devices", "token"), ("journal", "id"), ("macro_cache", "key"),
     ("users", "id"), ("auth_tokens", "token_hash"), ("app_release", "id"), ("ai_reviews", "setup_key"),
     ("ai_briefs", "id"), ("password_resets", "email"), ("password_reset_limits", "key"),
     ("system_markers", "name"),
 ]
 IDENTITY_TABLES = ["signals", "signal_events", "notifications", "economic_events", "reports",
-                   "journal", "users", "ai_briefs"]
+                   "journal", "users", "ai_briefs", "iron_channel_events"]
 
 
 class MigrationError(Exception):
