@@ -1,7 +1,14 @@
-"""Account auth (register / login / me / logout) and Android release metadata."""
+"""Account auth (register / login / me / logout) and Android release metadata.
+
+Self-registration is OPEN but never grants privileges: every registered account gets
+role=user. The admin role is granted only to server operators, two ways:
+- offline CLI on a host with shell access: `python -m app.cli make-admin <email>`
+- one-time launch bootstrap: POST /api/auth/bootstrap-admin with the server-set
+  ADMIN_BOOTSTRAP_TOKEN (for hosts without shell access; unset it right after bootstrap)
+"""
 from __future__ import annotations
 
-import logging
+import hmac
 import re
 from datetime import datetime, timedelta, timezone
 
@@ -12,7 +19,6 @@ from ..db import repo
 from ..services import auth as authsvc
 from .security import _bearer_token, require_admin, require_user
 
-log = logging.getLogger(__name__)
 router = APIRouter(prefix="/api")
 
 
@@ -47,16 +53,30 @@ def register(body: Credentials, st=Depends(state)):
         raise HTTPException(400, err)
     if repo.get_user_by_email(st.db, email):
         raise HTTPException(409, "email already registered")
-    if email in st.settings.admin_emails:
-        role = "admin"
-    elif repo.count_users(st.db) == 0 and not st.settings.admin_emails:
-        # fresh install with no configured admins: first account administers the server
-        role = "admin"
-        log.warning("ADMIN_EMAILS not configured; first registered user becomes admin")
-    else:
-        role = "user"
-    user = repo.create_user(st.db, email, authsvc.hash_password(body.password), role)
+    # Registration never elevates: admin is granted only via CLI or launch bootstrap.
+    user = repo.create_user(st.db, email, authsvc.hash_password(body.password), "user")
     return issue_token(st, user)
+
+
+class BootstrapIn(BaseModel):
+    bootstrap_token: str
+
+
+@router.post("/auth/bootstrap-admin")
+def bootstrap_admin(body: BootstrapIn, ident=Depends(require_user), st=Depends(state)):
+    """One-time launch bootstrap: promote the calling user to admin when the server-set
+    ADMIN_BOOTSTRAP_TOKEN matches. For hosts without shell access; unset the env var
+    right after bootstrap. Only ever promotes the caller, never another account."""
+    expected = st.settings.admin_bootstrap_token
+    if not expected:
+        raise HTTPException(404, "bootstrap endpoint disabled (ADMIN_BOOTSTRAP_TOKEN not set)")
+    if not hmac.compare_digest(body.bootstrap_token, expected):
+        raise HTTPException(403, "invalid bootstrap token")
+    if ident.user is None:  # legacy X-API-Key caller: already admin-equivalent
+        return {"ok": True, "role": "admin", "note": "X-API-Key callers are already admin"}
+    if ident.user["role"] != "admin":
+        repo.set_user_role(st.db, ident.user["id"], "admin")
+    return {"ok": True, "user": user_out(repo.get_user_by_id(st.db, ident.user["id"]))}
 
 
 @router.post("/auth/login")
