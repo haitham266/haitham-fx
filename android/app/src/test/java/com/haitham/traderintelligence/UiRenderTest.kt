@@ -170,4 +170,37 @@ class UiRenderTest {
         org.junit.Assert.assertEquals(second.id,selected)
     }
 
+    private fun targetOverlayPreview(buy: Boolean) {
+        val entry=3615.15;val stop=if(buy)3585.47 else 3644.83
+        val targets=if(buy) listOf(3660.53,3705.91,3751.29) else listOf(3569.77,3524.39,3479.01)
+        val bars=(0..46).map { i ->
+            val base=3634.0-i*.40+kotlin.math.sin(i*.8)*3.8
+            SignalChartBar(1795520400L+i*900,base,base+3.5,base-4,base+kotlin.math.cos(i*1.7)*3)
+        }
+        val signal=Signal(1,"XAUUSD",if(buy)"BUY" else "SELL","M15","ACTIVE","A",75.0,3614.91,entry,stop,
+            take_profits=targets,issued_at="2026-11-24T12:00:00Z",expires_at="2026-11-25T12:00:00Z",strategy="trend_targets")
+        val chart=SignalChartSnapshot(available=true,symbol="XAUUSD",timeframe="M15",source="synthetic preview",signal_time=bars[39].t,candles=bars)
+        compose.setContent { CompositionLocalProvider(LocalArabic provides true,LocalLayoutDirection provides LayoutDirection.Rtl) {
+            TraderTheme(true) {Surface {Column(Modifier.width(411.dp).padding(12.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
+                Text("Haitham Target Trend",style=MaterialTheme.typography.titleLarge)
+                Text("معاينة تصميم فقط، شموع وأسعار تجريبية",color=MaterialTheme.colorScheme.error)
+                Row(horizontalArrangement=Arrangement.spacedBy(5.dp)) {
+                    listOf("M5","M15","M30","H1","H4").forEach { tf -> FilterChip(tf=="M15",{},{Text(tf)}) }
+                }
+                Text("XAUUSD · M15 · "+if(buy)"BUY" else "SELL")
+                Text("سعر mid تجريبي: 3614.91 · 18:04:00 UTC+3")
+                Text(if(buy) "خسارة سعرية عائمة: 0.24 = 24 نقطة*" else "ربح سعري عائم: 0.24 = 24 نقطة*")
+                Text("* افتراض للمعاينة: النقطة 0.01، ليست أرباح حساب أو نتيجة مغلقة.",style=MaterialTheme.typography.labelSmall)
+                SignalSnapshotCanvas(signal,chart,previewMid=3614.91)
+                Text("E الدخول · SL وقف الخسارة · 1 / 2 / 3 الأهداف")
+                Text("أحمر: منطقة المخاطرة · أخضر: منطقة العائد")
+                Text("الخطوط ثابتة للتوصية، وليست أوامر تداول.")
+                Text("المعاينة ليست مباشرة.",style=MaterialTheme.typography.labelSmall)
+            }}}
+        }}
+        save(if(buy)"target-overlay-buy" else "target-overlay-sell")
+    }
+    @Test fun targetOverlaySell()=targetOverlayPreview(false)
+    @Test fun targetOverlayBuy()=targetOverlayPreview(true)
+
 }

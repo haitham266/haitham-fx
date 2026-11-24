@@ -20,7 +20,7 @@ fun CurrentSetupView(result: Result<CurrentSetups>?, retry: () -> Unit) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement=Arrangement.spacedBy(10.dp)) {
         Text(tr("الصفقة الحالية للمؤشر · الذهب", "Current indicator setup · Gold"),style=MaterialTheme.typography.titleLarge)
         Text(tr("آخر إشارة حتى الإشارة العكسية. ليست توصية جديدة ولا صفقة منفذة.", "Latest signal until an opposite flip. Not a new recommendation or an executed trade."),color=tc.warn,style=MaterialTheme.typography.bodySmall)
-        FilterRow { listOf("M15","H1","H4").forEach { t -> FilterRowItem(t,t==tf) { tf=t } } }
+        FilterRow { listOf("M5","M15","M30","H1","H4").forEach { t -> FilterRowItem(t,t==tf) { tf=t } } }
         when {
             result==null -> LinearProgressIndicator(Modifier.fillMaxWidth())
             result.isFailure -> { Text(tr("تعذر تحميل الصفقة الحالية", "Could not load current setup"));TextButton(onClick=retry) {Text(tr("إعادة المحاولة","Retry"))} }
