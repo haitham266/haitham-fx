@@ -89,7 +89,7 @@ class IronStopsUiTest {
   capture("channel_open")
   compose.onNodeWithText("التوصية #2").performScrollTo()
   compose.onNodeWithText("أغلقت بربح حسب القناة").assertExists()
-  compose.onNodeWithText("19.49",substring=true).performScrollTo()
+  compose.onAllNodesWithText("19.49",substring=true).onLast().performScrollTo()
   capture("channel_closed")
  }
 

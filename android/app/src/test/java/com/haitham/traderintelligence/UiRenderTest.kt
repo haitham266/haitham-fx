@@ -260,8 +260,8 @@ class UiRenderTest {
     @Test fun aboutUpdatesPreview() {
         compose.setContent { CompositionLocalProvider(LocalArabic provides true,LocalLayoutDirection provides LayoutDirection.Rtl) {
             TraderTheme(true) {Surface {Column(Modifier.width(411.dp).padding(16.dp)) {
-                Text("معاينة للمراجعة، زر WhatsApp اختياري وغير مفعّل",style=MaterialTheme.typography.labelSmall)
-                AboutUpdateContent(Result.success(AppVersion(9,"1.1.7-debug")),false,{},{})
+                Text("حول التطبيق والتحديثات",style=MaterialTheme.typography.labelSmall)
+                AboutUpdateContent(Result.success(AppVersion(BuildConfig.VERSION_CODE,BuildConfig.VERSION_NAME)),false,{},{})
             }}}
         }}
         compose.onNodeWithText("التحقق من التحديثات").assertExists()

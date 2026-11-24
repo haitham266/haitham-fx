@@ -34,6 +34,8 @@ fun AboutUpdateCard(settings:SettingsStore) {
 
 @Composable
 fun AboutUpdateContent(result:Result<AppVersion>?, checking:Boolean, check:()->Unit, update:()->Unit) {
+    val context=androidx.compose.ui.platform.LocalContext.current
+    var contactError by remember { mutableStateOf(false) }
     val tc=LocalTrade.current
     TCard(Modifier.fillMaxWidth()) {
         Text(tr("حول التطبيق والتحديثات", "About and updates"),style=MaterialTheme.typography.titleLarge)
@@ -57,7 +59,10 @@ fun AboutUpdateContent(result:Result<AppVersion>?, checking:Boolean, check:()->U
         HorizontalDivider(Modifier.padding(vertical=12.dp),color=tc.border)
         Text("برمجة وتصميم: هيثم العريفي",style=MaterialTheme.typography.titleMedium)
         Text("\u200E775130005",style=MaterialTheme.typography.titleLarge,color=tc.gold)
-        OutlinedButton(onClick={},enabled=false) { Text(tr("التواصل عبر WhatsApp", "Contact via WhatsApp")) }
-        Text(tr("خيار للمعاينة، زر WhatsApp غير مفعّل حتى موافقتك.", "Preview option, WhatsApp button disabled pending approval."),style=MaterialTheme.typography.bodySmall,color=tc.muted)
+        OutlinedButton(onClick={
+            contactError=runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW,
+                android.net.Uri.parse("whatsapp://send?phone=967775130005"))) }.isFailure
+        }) { Text(tr("التواصل عبر WhatsApp", "Contact via WhatsApp")) }
+        if(contactError) Text(tr("تعذر فتح WhatsApp، تأكد من تثبيته أو استخدم الرقم أعلاه.", "Could not open WhatsApp. Check it is installed or use the number above."),style=MaterialTheme.typography.bodySmall,color=tc.warn)
     }
 }
