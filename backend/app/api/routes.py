@@ -4,9 +4,10 @@ from __future__ import annotations
 from datetime import datetime, timedelta, timezone
 from typing import Any, Literal, Optional
 
-from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from pydantic import BaseModel, Field
 
+from .security import require_admin, require_user
 from ..db import repo
 from ..engine.models import Direction, Timeframe
 from ..engine.risk import ConversionError, OpenPosition, check_limits, position_size, return_correlation
@@ -23,10 +24,9 @@ def state(request: Request):
     return request.app.state.app
 
 
-def auth(request: Request, x_api_key: Optional[str] = Header(default=None)):
-    token = request.app.state.app.settings.app_api_token
-    if token and x_api_key != token:
-        raise HTTPException(401, "invalid API key")
+# every existing route requires a logged-in user (Bearer) or the legacy X-API-Key;
+# mutating/admin routes use require_admin instead (see below)
+auth = require_user
 
 
 def now() -> datetime:
@@ -232,7 +232,7 @@ def assets(st=Depends(state)):
     return {"all_timeframes": ALL_TFS, "assets": [asset_out(a, st) for a in repo.list_assets(st.db)]}
 
 
-@router.put("/assets", dependencies=[Depends(auth)])
+@router.put("/assets", dependencies=[Depends(require_admin)])
 def put_asset(body: AssetIn, st=Depends(state)):
     data = body.model_dump(exclude_none=True)
     for k in ("timeframes", "setup_timeframes"):
@@ -251,7 +251,7 @@ def put_asset(body: AssetIn, st=Depends(state)):
         raise HTTPException(400, str(e))
 
 
-@router.delete("/assets/{symbol}", dependencies=[Depends(auth)])
+@router.delete("/assets/{symbol}", dependencies=[Depends(require_admin)])
 def delete_asset(symbol: str, st=Depends(state)):
     if not repo.delete_asset(st.db, symbol):
         raise HTTPException(404, "unknown asset")
@@ -259,12 +259,19 @@ def delete_asset(symbol: str, st=Depends(state)):
 
 
 # ------------------------------------------------------------------ settings
-@router.get("/settings", dependencies=[Depends(auth)])
-def get_settings(st=Depends(state)):
-    return repo.get_settings(st.db)
+# sections ordinary users may read; scan/strategy/ai/report/news config is admin-only
+USER_SETTINGS_SECTIONS = ("risk", "management", "chart", "notifications")
 
 
-@router.patch("/settings", dependencies=[Depends(auth)])
+@router.get("/settings")
+def get_settings(ident=Depends(require_user), st=Depends(state)):
+    s = repo.get_settings(st.db)
+    if ident.is_admin:
+        return s
+    return {k: s[k] for k in USER_SETTINGS_SECTIONS if k in s}
+
+
+@router.patch("/settings", dependencies=[Depends(require_admin)])
 def patch_settings(body: dict[str, Any], st=Depends(state)):
     try:
         s = repo.update_settings(st.db, body)
@@ -369,7 +376,7 @@ def latest_report(st=Depends(state)):
         {"sources": r["data"].get("sources", [])}
 
 
-@router.post("/reports/generate", dependencies=[Depends(auth)])
+@router.post("/reports/generate", dependencies=[Depends(require_admin)])
 async def generate_report(refresh: bool = True, st=Depends(state)):
     if refresh:
         await st.run_scan()
@@ -402,7 +409,7 @@ def ai_brief(symbol: str = "XAUUSD", st=Depends(state)):
     return b
 
 
-@router.post("/ai/brief/refresh", dependencies=[Depends(auth)])
+@router.post("/ai/brief/refresh", dependencies=[Depends(require_admin)])
 async def ai_brief_refresh(symbol: str = "XAUUSD", st=Depends(state)):
     from ..services import ai_analyst
     from ..services import llm
@@ -418,7 +425,7 @@ async def ai_brief_refresh(symbol: str = "XAUUSD", st=Depends(state)):
 
 
 # ------------------------------------------------------------------ scan & notifications
-@router.post("/scan", dependencies=[Depends(auth)])
+@router.post("/scan", dependencies=[Depends(require_admin)])
 async def scan_now(symbol: Optional[str] = None, st=Depends(state)):
     return await st.run_scan([symbol.upper()] if symbol else None)
 

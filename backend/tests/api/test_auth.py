@@ -1,0 +1,166 @@
+"""Auth + app-version API tests (run in CI where FastAPI + httpx are installed)."""
+import pytest
+
+fastapi = pytest.importorskip("fastapi")
+pytest.importorskip("httpx")
+from fastapi.testclient import TestClient  # noqa: E402
+
+from app.config import Settings  # noqa: E402
+from app.db.database import Database  # noqa: E402
+from app.main import create_app  # noqa: E402
+from app.state import AppState  # noqa: E402
+
+ADMIN_EMAIL = "boss@example.com"
+RELEASE = {"version_code": 12, "version_name": "1.2.0",
+           "apk_url": "https://example.com/apk/app-1.2.0.apk",
+           "sha256": "a" * 64, "min_supported_code": 10}
+
+
+def make_client(admin_emails=(ADMIN_EMAIL,)):
+    cfg = Settings()
+    cfg.app_api_token = "test-token"
+    cfg.enable_scheduler = False
+    cfg.admin_emails = [e.lower() for e in admin_emails]
+    st = AppState(cfg, db=Database(":memory:"), providers=[])
+    return TestClient(create_app(cfg, st))
+
+
+@pytest.fixture
+def client():
+    with make_client() as c:
+        yield c
+
+
+def register(client, email="user@example.com", password="password123"):
+    return client.post("/api/auth/register", json={"email": email, "password": password})
+
+
+def bearer(resp):
+    return {"Authorization": f"Bearer {resp.json()['access_token']}"}
+
+
+# ------------------------------------------------------------------ register / login
+def test_register_returns_token_and_user_role(client):
+    r = register(client, "User@Example.com ")
+    assert r.status_code == 201
+    body = r.json()
+    assert body["token_type"] == "bearer" and body["expires_in"] > 0 and body["access_token"]
+    assert body["user"]["email"] == "user@example.com"  # normalized lowercase
+    assert body["user"]["role"] == "user"
+    # token authenticates existing routes
+    h = bearer(r)
+    r = client.get("/api/assets", headers=h)
+    assert r.status_code == 200 and "assets" in r.json()
+    r = client.get("/api/auth/me", headers=h)
+    assert r.json()["email"] == "user@example.com" and r.json()["role"] == "user"
+
+
+def test_register_validation(client):
+    assert register(client, "not-an-email").status_code == 400
+    assert register(client, "a@b.co", "short").status_code == 400
+    assert register(client).status_code == 201
+    assert register(client).status_code == 409  # duplicate
+    assert client.post("/api/auth/register", json={"email": "x@y.co"}).status_code == 422
+
+
+def test_login(client):
+    register(client)
+    r = client.post("/api/auth/login", json={"email": "user@example.com", "password": "password123"})
+    assert r.status_code == 200 and r.json()["access_token"]
+    assert client.post("/api/auth/login",
+                       json={"email": "user@example.com", "password": "wrong-pass"}).status_code == 401
+    assert client.post("/api/auth/login",
+                       json={"email": "ghost@example.com", "password": "password123"}).status_code == 401
+
+
+def test_logout_revokes_token(client):
+    h = bearer(register(client))
+    assert client.get("/api/assets", headers=h).status_code == 200
+    assert client.post("/api/auth/logout", headers=h).status_code == 200
+    assert client.get("/api/assets", headers=h).status_code == 401
+
+
+def test_garbage_bearer_rejected(client):
+    assert client.get("/api/assets", headers={"Authorization": "Bearer nonsense"}).status_code == 401
+    assert client.get("/api/assets").status_code == 401
+
+
+def test_expired_token_rejected():
+    with make_client() as c:
+        c.app.state.app.settings.auth_token_ttl_days = 0  # tokens expire immediately
+        h = bearer(register(c))
+        assert c.get("/api/assets", headers=h).status_code == 401
+
+
+# ------------------------------------------------------------------ roles
+def test_user_role_forbidden_from_admin_routes(client):
+    h = bearer(register(client))
+    assert client.patch("/api/settings", json={"risk": {"capital": 1}}, headers=h).status_code == 403
+    assert client.put("/api/assets", json={"symbol": "EURCHF"}, headers=h).status_code == 403
+    assert client.delete("/api/assets/EURUSD", headers=h).status_code == 403
+    assert client.post("/api/scan", headers=h).status_code == 403
+    assert client.post("/api/reports/generate", headers=h).status_code == 403
+    assert client.post("/api/ai/brief/refresh", headers=h).status_code == 403
+    assert client.put("/api/app/version", json=RELEASE, headers=h).status_code == 403
+
+
+def test_user_settings_are_sanitized(client):
+    h = bearer(register(client))
+    r = client.get("/api/settings", headers=h)
+    assert r.status_code == 200
+    assert set(r.json()) == {"risk", "management", "chart", "notifications"}
+    assert "strategy" not in r.json() and "scan" not in r.json()
+
+
+def test_admin_email_grants_admin_role(client):
+    h = bearer(register(client, ADMIN_EMAIL))
+    r = client.get("/api/auth/me", headers=h)
+    assert r.json()["role"] == "admin"
+    assert client.patch("/api/settings", json={"risk": {"capital": 9000}}, headers=h).status_code == 200
+    assert "strategy" in client.get("/api/settings", headers=h).json()
+    assert client.put("/api/app/version", json=RELEASE, headers=h).status_code == 200
+
+
+def test_first_user_becomes_admin_when_no_admin_emails_configured():
+    with make_client(admin_emails=()) as c:
+        h1 = bearer(register(c, "first@example.com"))
+        assert c.get("/api/auth/me", headers=h1).json()["role"] == "admin"
+        h2 = bearer(register(c, "second@example.com"))
+        assert c.get("/api/auth/me", headers=h2).json()["role"] == "user"
+
+
+def test_legacy_api_key_is_admin(client):
+    h = {"X-API-Key": "test-token"}
+    assert client.patch("/api/settings", json={"risk": {"capital": 5000}}, headers=h).status_code == 200
+    assert "strategy" in client.get("/api/settings", headers=h).json()
+    assert client.put("/api/app/version", json=RELEASE, headers=h).status_code == 200
+
+
+# ------------------------------------------------------------------ app version
+def test_version_is_public_and_zero_before_first_release(client):
+    r = client.get("/api/app/version")  # no credentials at all
+    assert r.status_code == 200
+    assert r.json() == {"version_code": 0, "version_name": "", "apk_url": "",
+                        "sha256": "", "min_supported_code": 0}
+
+
+def test_version_put_validation(client):
+    h = {"X-API-Key": "test-token"}
+    bad_sha = {**RELEASE, "sha256": "xyz"}
+    assert client.put("/api/app/version", json=bad_sha, headers=h).status_code == 400
+    bad_min = {**RELEASE, "min_supported_code": 99}
+    assert client.put("/api/app/version", json=bad_min, headers=h).status_code == 400
+    bad_url = {**RELEASE, "apk_url": "ftp://example.com/a.apk"}
+    assert client.put("/api/app/version", json=bad_url, headers=h).status_code == 400
+    bad_code = {**RELEASE, "version_code": 0}
+    assert client.put("/api/app/version", json=bad_code, headers=h).status_code == 400
+
+
+def test_version_roundtrip(client):
+    h = {"X-API-Key": "test-token"}
+    r = client.put("/api/app/version", json=RELEASE, headers=h)
+    assert r.status_code == 200 and "updated_at" in r.json()
+    got = client.get("/api/app/version").json()
+    assert got["version_code"] == 12 and got["version_name"] == "1.2.0"
+    assert got["apk_url"] == RELEASE["apk_url"] and got["sha256"] == "a" * 64
+    assert got["min_supported_code"] == 10

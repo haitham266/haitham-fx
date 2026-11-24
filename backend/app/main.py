@@ -6,6 +6,7 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 
+from .api.accounts import router as accounts_router
 from .api.routes import router
 from .config import Settings, settings
 from .scheduler import Scheduler
@@ -31,6 +32,7 @@ def create_app(cfg: Settings | None = None, app_state: AppState | None = None) -
     app = FastAPI(title="TRADER INTELLIGENCE API", version="1.0.0", lifespan=lifespan,
                   description="Market analysis & recommendations. No order execution.")
     app.include_router(router)
+    app.include_router(accounts_router)
     return app
 
 

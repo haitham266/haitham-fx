@@ -67,6 +67,62 @@ def risk_settings(db: Database) -> RiskSettings:
     return RiskSettings(**r)
 
 
+# ---------------------------------------------------------------- users & auth tokens
+def count_users(db: Database) -> int:
+    return db.one("SELECT COUNT(*) AS n FROM users")["n"]
+
+
+def create_user(db: Database, email: str, password_hash: str, role: str = "user") -> dict[str, Any]:
+    cur = db.run("INSERT INTO users(email, password_hash, role, created_at) VALUES (?,?,?,?)",
+                 (email, password_hash, role, iso(utcnow())))
+    return get_user_by_id(db, cur.lastrowid)
+
+
+def get_user_by_email(db: Database, email: str) -> dict[str, Any] | None:
+    return row_to_dict(db.one("SELECT * FROM users WHERE email=?", (email,)))
+
+
+def get_user_by_id(db: Database, user_id: int) -> dict[str, Any] | None:
+    return row_to_dict(db.one("SELECT * FROM users WHERE id=?", (user_id,)))
+
+
+def insert_token(db: Database, token_hash: str, user_id: int, expires_at) -> None:
+    db.run("INSERT INTO auth_tokens(token_hash, user_id, created_at, expires_at) VALUES (?,?,?,?)",
+           (token_hash, user_id, iso(utcnow()), iso(expires_at)))
+
+
+def user_for_token(db: Database, token_hash: str, now) -> dict[str, Any] | None:
+    """The token's user when the token exists and has not expired."""
+    row = db.one("SELECT u.* FROM auth_tokens t JOIN users u ON u.id=t.user_id "
+                 "WHERE t.token_hash=? AND t.expires_at > ?", (token_hash, iso(now)))
+    return row_to_dict(row)
+
+
+def delete_token(db: Database, token_hash: str) -> None:
+    db.run("DELETE FROM auth_tokens WHERE token_hash=?", (token_hash,))
+
+
+# ---------------------------------------------------------------- app release metadata
+RELEASE_ZERO = {"version_code": 0, "version_name": "", "apk_url": "", "sha256": "",
+                "min_supported_code": 0}
+
+
+def get_release(db: Database) -> dict[str, Any]:
+    row = db.one("SELECT * FROM app_release WHERE id=1")
+    return row_to_dict(row) if row else dict(RELEASE_ZERO)
+
+
+def set_release(db: Database, rel: dict[str, Any]) -> dict[str, Any]:
+    db.run("INSERT INTO app_release(id, version_code, version_name, apk_url, sha256,"
+           " min_supported_code, updated_at) VALUES (1,?,?,?,?,?,?) "
+           "ON CONFLICT(id) DO UPDATE SET version_code=excluded.version_code,"
+           " version_name=excluded.version_name, apk_url=excluded.apk_url, sha256=excluded.sha256,"
+           " min_supported_code=excluded.min_supported_code, updated_at=excluded.updated_at",
+           (rel["version_code"], rel["version_name"], rel["apk_url"], rel["sha256"],
+            rel["min_supported_code"], iso(utcnow())))
+    return get_release(db)
+
+
 # ---------------------------------------------------------------- assets
 def seed_assets(db: Database) -> None:
     if db.one("SELECT 1 FROM assets LIMIT 1"):

@@ -158,6 +158,34 @@ CREATE TABLE IF NOT EXISTS macro_cache (
     error      TEXT
 );
 
+-- User accounts (email + password login) and their bearer session tokens
+CREATE TABLE IF NOT EXISTS users (
+    id            INTEGER PRIMARY KEY AUTOINCREMENT,
+    email         TEXT NOT NULL UNIQUE,          -- stored lowercase
+    password_hash TEXT NOT NULL,                 -- scrypt$N$r$p$salt_hex$hash_hex
+    role          TEXT NOT NULL DEFAULT 'user',  -- user | admin
+    created_at    TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS auth_tokens (
+    token_hash TEXT PRIMARY KEY,                 -- sha256 of the bearer token (token itself never stored)
+    user_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    created_at TEXT NOT NULL,
+    expires_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS ix_auth_tokens_user ON auth_tokens(user_id);
+
+-- Latest published Android release; admin maintains it, the app polls it for in-app updates
+CREATE TABLE IF NOT EXISTS app_release (
+    id                  INTEGER PRIMARY KEY CHECK (id = 1),
+    version_code        INTEGER NOT NULL,
+    version_name        TEXT NOT NULL,
+    apk_url             TEXT NOT NULL,
+    sha256              TEXT NOT NULL,
+    min_supported_code  INTEGER NOT NULL,
+    updated_at          TEXT NOT NULL
+);
+
 -- AI analyst: one cached verdict per signal setup, and periodic per-symbol briefs
 CREATE TABLE IF NOT EXISTS ai_reviews (
     setup_key  TEXT PRIMARY KEY,

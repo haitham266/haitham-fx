@@ -58,6 +58,13 @@ class Settings:
     # optional Firebase Cloud Messaging (push). Without it, the app polls /api/notifications.
     fcm_service_account_file: str | None = field(default_factory=lambda: _get("FCM_SERVICE_ACCOUNT_FILE"))
 
+    # email+password accounts. ADMIN_EMAILS: comma-separated emails that become role=admin on
+    # register. If the users table is empty and no admin emails are configured, the first
+    # registered user becomes admin (a warning is logged - set ADMIN_EMAILS for deployments).
+    admin_emails: list[str] = field(default_factory=lambda: [
+        e.strip().lower() for e in (_get("ADMIN_EMAILS", "") or "").split(",") if e.strip()])
+    auth_token_ttl_days: int = field(default_factory=lambda: _int("AUTH_TOKEN_TTL_DAYS", 30))
+
     scan_interval_min: int = field(default_factory=lambda: _int("SCAN_INTERVAL_MIN", 15))
     track_interval_min: int = field(default_factory=lambda: _int("TRACK_INTERVAL_MIN", 5))
     calendar_interval_min: int = field(default_factory=lambda: _int("CALENDAR_INTERVAL_MIN", 60))
