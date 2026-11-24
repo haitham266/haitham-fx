@@ -20,7 +20,7 @@ import java.io.File
 import java.security.MessageDigest
 
 @Composable
-fun UpdatePrompt(settings: SettingsStore) {
+fun UpdatePrompt(settings: SettingsStore, requestedVersion: AppVersion? = null, autoCheck: Boolean = true) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val ar = com.haitham.traderintelligence.ui.i18n.LocalArabic.current
@@ -31,7 +31,7 @@ fun UpdatePrompt(settings: SettingsStore) {
     var ready by remember { mutableStateOf<File?>(null) }
     var dismissed by remember { mutableStateOf(false) }
     val owner = androidx.lifecycle.compose.LocalLifecycleOwner.current
-    DisposableEffect(owner) {
+    if(autoCheck) DisposableEffect(owner) {
         val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
             if (event == androidx.lifecycle.Lifecycle.Event.ON_RESUME) scope.launch {
                 runCatching {
@@ -45,6 +45,7 @@ fun UpdatePrompt(settings: SettingsStore) {
         owner.lifecycle.addObserver(observer)
         onDispose { owner.lifecycle.removeObserver(observer) }
     }
+    LaunchedEffect(requestedVersion) { if(requestedVersion!=null) { version=requestedVersion; dismissed=false; ready=null; error=null } }
     val info = version ?: return
     val required = info.min_supported_code > BuildConfig.VERSION_CODE
     if (dismissed && !required) return

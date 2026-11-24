@@ -27,6 +27,7 @@ fun MoreScreen(navigate: (String) -> Unit) {
     Column(Modifier.verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text(tr("المزيد", "More"), style = MaterialTheme.typography.titleLarge)
         Text("HAITHAM FX · SIGNALS PRO", style = MaterialTheme.typography.headlineSmall)
+        com.haitham.traderintelligence.ui.components.AboutUpdateCard(app.container.settings)
         Text(tr("طرق التداول والتوصيات", "Trading methods and recommendations"), color = LocalTrade.current.muted)
         Entry(Icons.Default.BarChart, tr("الإحصائيات وسجل الصفقات", "Statistics and trade history")) { navigate("history") }
         Entry(Icons.Default.Calculate, tr("حاسبة المخاطر", "Risk calculator")) { navigate("risk") }

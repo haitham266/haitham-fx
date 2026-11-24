@@ -257,4 +257,35 @@ class UiRenderTest {
     @Test fun productionTargetChart()=productionChart(false)
     @Test fun productionIronLevels()=productionChart(true)
 
+    @Test fun aboutUpdatesPreview() {
+        compose.setContent { CompositionLocalProvider(LocalArabic provides true,LocalLayoutDirection provides LayoutDirection.Rtl) {
+            TraderTheme(true) {Surface {Column(Modifier.width(411.dp).padding(16.dp)) {
+                Text("معاينة للمراجعة فقط، معلومات التواصل لم تعتمد",style=MaterialTheme.typography.labelSmall)
+                AboutUpdateContent(Result.success(AppVersion(9,"1.1.7-debug")),false,{},{})
+            }}}
+        }}
+        compose.onNodeWithText("التحقق من التحديثات").assertExists()
+        compose.onNodeWithText("أنت على أحدث إصدار منشور").assertExists()
+        save("about-updates-review")
+    }
+    @Test fun ironStatsPreview() {
+        val raw=javaClass.classLoader!!.getResourceAsStream("iron-stops/channel_history.json")!!.bufferedReader().readText()
+        val h=AppJson.decodeFromString(IronStopsHistory.serializer(),raw)
+        val summary=com.haitham.traderintelligence.ui.screens.summarizeIron(h)
+        org.junit.Assert.assertEquals(2,summary.total)
+        org.junit.Assert.assertEquals(1,summary.open)
+        org.junit.Assert.assertEquals(1,summary.closed)
+        org.junit.Assert.assertEquals(194.9,summary.points!!,0.001)
+        org.junit.Assert.assertEquals(2,com.haitham.traderintelligence.ui.screens.summarizeIron(h.copy(trades=h.trades+h.trades)).total)
+        org.junit.Assert.assertEquals(0,com.haitham.traderintelligence.ui.screens.summarizeIron(h.copy(provider_id="other")).total)
+        compose.setContent { CompositionLocalProvider(LocalArabic provides true,LocalLayoutDirection provides LayoutDirection.Rtl) {
+            TraderTheme(true) {Surface {Column(Modifier.width(411.dp).padding(16.dp)) {
+                Text("معاينة من سجل القناة المتاح، ليست أداء حساب",style=MaterialTheme.typography.labelSmall)
+                com.haitham.traderintelligence.ui.screens.IronHistoryStats(h)
+            }}}
+        }}
+        compose.onNodeWithText("ملخص سجل القناة").assertExists()
+        save("iron-stats-review")
+    }
+
 }

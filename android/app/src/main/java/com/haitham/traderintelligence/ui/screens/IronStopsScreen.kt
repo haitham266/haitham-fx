@@ -104,10 +104,11 @@ fun IronStopsContent(result: Result<IronStopsCurrent>?, history: Result<IronStop
         Text(tr("سجل هذه الاستراتيجية", "This strategy's history"),style=MaterialTheme.typography.titleSmall)
         val h=history?.getOrNull()
         if(h?.provider_id==IRON_STOPS_ID) {
+            IronHistoryStats(h)
             h.trades.filter { validHistoryTrade(it) }.forEach { IronTradeCard(it) }
         } else Text(tr("السجل غير متاح حالياً", "History currently unavailable"),color=tc.muted)
         Text(tr("أرقام القناة ليست أداء حساب مستقلاً تم التحقق منه.", "Channel-reported figures are not independently verified account performance."),color=tc.warn,style=MaterialTheme.typography.bodySmall)
-        Text(tr("الإحصائيات غير متاحة بعد لهذا المزود. لا نعرض نتائج مزود آخر أو نعتبر الأيام الفائتة خسائر.", "Statistics are not available for this provider yet. Other providers' results and missed days are not shown as losses."),style=MaterialTheme.typography.bodySmall,color=tc.muted)
+        Text(tr("السجل يخص هذا المزود فقط. لا تُحسب الأيام بلا توصية خسائر.", "This provider only. Days without a recommendation are not losses."),style=MaterialTheme.typography.bodySmall,color=tc.muted)
     }
 }
 

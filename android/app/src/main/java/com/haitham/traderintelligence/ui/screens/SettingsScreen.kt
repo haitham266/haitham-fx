@@ -87,7 +87,7 @@ fun SettingsScreen(onOpenAssets: () -> Unit) {
                 Switch(prefs.notificationsEnabled, { scope.launch { vm.store.setNotificationsEnabled(it) } })
             }
         }
-        Text(tr("الإصدار ", "Version ") + com.haitham.traderintelligence.BuildConfig.VERSION_NAME, color = tc.muted)
+        AboutUpdateCard(vm.store)
         Text(tr("يُفحص التحديث عند فتح التطبيق. التثبيت يتطلب موافقتك من Android.", "Updates are checked when the app opens. Android asks you to confirm installation."), color = tc.muted, style = MaterialTheme.typography.bodySmall)
     }
 }
