@@ -15,9 +15,15 @@ class NotificationRoutingTest {
   assertEquals(NotificationDestination(null,null),notificationDestination("unknown",35))
   assertEquals(NotificationDestination(null,null),notificationDestination(null,-1))
  }
+ @Test fun newAndUnknownKindsUseGenericTradeChannel() {
+  assertEquals(Notifier.CH_TRADES,Notifier.channelFor("TRADE_EVENT"))
+  assertEquals(Notifier.CH_TRADES,Notifier.channelFor("FUTURE_EVENT"))
+ }
  @Test fun additivePayloadDecodes() {
-  val n=AppJson.decodeFromString(AppNotification.serializer(),"""{"id":101,"dedupe_key":"telegram:channel:840:close","kind":"IRON_CLOSE","title":"Haitham Iron Stops | إغلاق","body":"حسب القناة","signal_id":null,"created_at":"2026-11-24T15:30:00Z","provider_id":"haitham_iron_stops","source_trade_key":"test-only:1","event_type":"CLOSE_UNKNOWN"}""")
+  val n=AppJson.decodeFromString(AppNotification.serializer(),"""{"id":101,"dedupe_key":"telegram:channel:840:close","kind":"TRADE_EVENT","title":"Haitham Iron Stops | إغلاق","body":"حسب القناة","signal_id":null,"created_at":"2026-11-24T15:30:00Z","provider_id":"haitham_iron_stops","source_trade_key":"goldhotzone:rec:1:2026-11-23T05:00:00","event_type":"CLOSE_UNKNOWN"}""")
   assertEquals("haitham_iron_stops",notificationDestination(n.provider_id,n.signal_id).providerId)
   assertEquals("CLOSE_UNKNOWN",n.event_type)
+  assertEquals("TRADE_EVENT",n.kind)
+  assertNull(n.signal_id)
  }
 }
