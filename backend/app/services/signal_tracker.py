@@ -58,6 +58,8 @@ async def track_all(db: Database, md: MarketDataService, now: datetime | None = 
     risk_amount = settings["risk"]["risk_per_trade"]
     changed = 0
     for sig in repo.open_signals(db):
+        iron = sig.get("payload", {}).get("strategy") == "haitham_iron_stops"
+        signal_plan = ManagementPlan((1.0,), False) if iron else plan
         asset = repo.get_asset(db, sig["symbol"])
         if asset is None:
             continue
@@ -78,6 +80,9 @@ async def track_all(db: Database, md: MarketDataService, now: datetime | None = 
                             int(parse_iso(sig["expires_at"]).timestamp()),
                             invalidation=payload["zone"][0] if sig["direction"] == "BUY" else payload["zone"][1],
                             status=SignalStatus(sig["status"]))
+            if iron:
+                st.current_stop = st.stop
+                st.filled_at = int(parse_iso(sig["issued_at"]).timestamp())
             last_ts = int(parse_iso(sig["issued_at"]).timestamp())
         costs = _costs(db, asset, st, risk_amount, md)
         c = series.candles
@@ -88,7 +93,7 @@ async def track_all(db: Database, md: MarketDataService, now: datetime | None = 
             if t < last_ts:      # candle opened before the signal was issued / already processed
                 continue
             new_events += step(st, t, float(c.open[i]), float(c.high[i]), float(c.low[i]),
-                               float(c.close[i]), plan, costs)
+                               float(c.close[i]), signal_plan, costs)
             last_ts = t + 1
             if st.done:
                 break

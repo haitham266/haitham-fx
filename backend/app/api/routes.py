@@ -151,8 +151,9 @@ def history(symbol: Optional[str] = None, days: int = 90, limit: int = 500, st=D
 
 @router.get("/performance", dependencies=[Depends(auth)])
 def performance(days: Optional[int] = None, symbol: Optional[str] = None, asset_class: Optional[str] = None,
+                strategy: Optional[str] = None,
                 st=Depends(state)):
-    return perf.performance(st.db, now(), days=days, symbol=symbol, asset_class=asset_class)
+    return perf.performance(st.db, now(), days=days, symbol=symbol, asset_class=asset_class, strategy=strategy)
 
 
 @router.get("/current-setups", dependencies=[Depends(auth)])
@@ -463,3 +464,18 @@ class DeviceIn(BaseModel):
 def register_device(body: DeviceIn, st=Depends(state)):
     repo.add_device(st.db, body.token, body.platform)
     return {"ok": True}
+
+
+@router.get("/haitham_iron_stops/current", dependencies=[Depends(auth)])
+@router.get("/strategy-providers/haitham_iron_stops/current", dependencies=[Depends(auth)])
+def iron_stops_current(st=Depends(state)):
+    from ..services.iron_stops import current
+    return current(st.db, now())
+
+
+@router.get("/strategy-providers", dependencies=[Depends(auth)])
+def strategy_providers():
+    return {"providers": [{"id": "haitham_iron_stops", "name": "Haitham Iron Stops",
+        "mode": "signal_only", "strategy_timeframe": "M15_M30", "indicator_timeframe": "M15",
+        "execution_timeframe": "M30", "target_count": 1, "review_only": False,
+        "execution_context_available": False}]}

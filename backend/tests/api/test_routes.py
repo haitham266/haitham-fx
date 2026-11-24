@@ -139,3 +139,15 @@ def test_current_setups_separate_from_recommendations(client):
     assert repo.list_signals(db)==[]
     assert client.get('/api/notifications').json()==[]
     assert client.get('/api/current-setups',headers={'X-API-Key':'wrong'}).status_code==401
+
+
+def test_iron_stops_contract_and_auth(client):
+    path='/api/strategy-providers/haitham_iron_stops/current'
+    assert client.get(path,headers={'X-API-Key':'wrong'}).status_code==401
+    result=client.get(path)
+    assert result.status_code==200
+    body=result.json()
+    assert body['provider_id']=='haitham_iron_stops'
+    assert body['strategy_timeframe']=='M15_M30' and body['symbol']=='XAUUSD'
+    assert body['state']=='data_unavailable' and body['signal'] is None
+    assert client.get('/api/strategy-providers').status_code==200

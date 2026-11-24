@@ -89,6 +89,16 @@ class MarketDataService:
             raise DataUnavailable(f"لا يوجد مزود بيانات مُعدّ لـ {asset['symbol']}")
         raise DataUnavailable("; ".join(errors) or "no provider supports this timeframe")
 
+    async def iron_stops_snapshot(self, now):
+        """Execution-side inputs cannot be reconstructed from composite closed candles.
+
+        Deliberately no mid +/- typical_spread, no UTC-as-broker-date assumption,
+        no mixed-vendor prices and no unvalidated Python indicator substitution.
+        A future broker/MT5 bridge must implement this entire typed contract.
+        """
+        raise DataUnavailable("No validated Iron Stops execution-context adapter: "
+                              "real bid/ask, forming M30 open, broker clock, MT5 buffers required")
+
     async def multi(self, asset: dict, tfs: list[Timeframe]) -> tuple[dict[Timeframe, Candles], dict]:
         """Returns candles per TF plus metadata {source, stale_tfs, errors}."""
         out: dict[Timeframe, Candles] = {}

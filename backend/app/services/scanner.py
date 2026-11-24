@@ -54,6 +54,12 @@ async def scan(db: Database, md: MarketDataService, now: datetime, symbols: list
     macro_view = (context.macro if context else None) or {}
     events = repo.events_between(db, now - timedelta(hours=2), now + timedelta(days=2))
     summary = ScanSummary(now)
+    # Separate strategy lifecycle: never gated by the first method or its score.
+    from . import iron_stops
+    try:
+        summary.new_signals += await iron_stops.scan(db, md, now)
+    except Exception:
+        log.exception("Iron Stops scan failed; first strategy continues")
     assets = [a for a in repo.list_assets(db, enabled_only=True) if not symbols or a["symbol"] in symbols]
     summary.assets = len(assets)
     for asset in assets:

@@ -39,6 +39,8 @@ DEFAULT_SETTINGS: dict[str, Any] = {
 def get_settings(db: Database) -> dict[str, Any]:
     out = json.loads(json.dumps(DEFAULT_SETTINGS))
     for r in db.q("SELECT key, value FROM settings"):
+        if r["key"].startswith("_runtime_"):
+            continue
         val = json.loads(r["value"])
         if isinstance(val, dict) and isinstance(out.get(r["key"]), dict):
             out[r["key"]].update(val)
@@ -308,7 +310,7 @@ def signal_events(db: Database, signal_id: int) -> list[dict]:
 
 def closed_results(db: Database, *, symbol: str | None = None, since: datetime | None = None,
                    asset_class: str | None = None) -> list[dict]:
-    sql = """SELECT s.symbol, s.direction, s.grade, s.result_r, s.result_money, s.closed_at, s.tps_hit
+    sql = """SELECT s.symbol, s.direction, s.grade, s.result_r, s.result_money, s.closed_at, s.tps_hit, s.payload
              FROM signals s LEFT JOIN assets a ON a.symbol = s.symbol
              WHERE s.status='CLOSED' AND s.filled_at IS NOT NULL"""
     params: list = []
@@ -457,3 +459,21 @@ def journal_today(db: Database, now: datetime) -> tuple[int, float]:
     r = db.one("""SELECT COUNT(*) n, COALESCE(SUM(CASE WHEN closed_at IS NOT NULL THEN pnl END),0) p
                   FROM journal WHERE substr(opened_at,1,10)=?""", (day,))
     return int(r["n"]), float(r["p"])
+
+
+# Iron Stops runtime uses an existing key/value table, no schema migration.
+def iron_runtime(db):
+    row = db.one("SELECT value FROM settings WHERE key=?", ("_runtime_haitham_iron_stops",))
+    return json.loads(row["value"]) if row else {}
+
+
+def apply_iron_runtime(db, callback):
+    key = "_runtime_haitham_iron_stops"
+    with db.tx() as tx:
+        tx.execute("INSERT INTO settings(key,value) VALUES (?,?) ON CONFLICT(key) DO NOTHING", (key, "{}"))
+        row = tx.execute("SELECT value FROM settings WHERE key=?" + db.for_update, (key,)).fetchone()
+        runtime = json.loads(row["value"])
+        # Row lock serializes concurrent attempts; slot dedup is rechecked under lock.
+        result = callback(runtime)
+        tx.execute("UPDATE settings SET value=? WHERE key=?", (json.dumps(runtime, allow_nan=False), key))
+        return result
