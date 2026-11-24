@@ -155,6 +155,14 @@ def performance(days: Optional[int] = None, symbol: Optional[str] = None, asset_
     return perf.performance(st.db, now(), days=days, symbol=symbol, asset_class=asset_class)
 
 
+@router.get("/current-setups", dependencies=[Depends(auth)])
+def current_setups(st=Depends(state)):
+    analysis = repo.get_analysis(st.db, "XAUUSD")
+    saved = (analysis or {}).get("payload", {}).get("current_setups", {})
+    return {"symbol": "XAUUSD", "setups": [{"timeframe": tf, **saved[tf]}
+            for tf in ("M15", "H1", "H4") if tf in saved]}
+
+
 # ------------------------------------------------------------------ analysis / chart
 @router.get("/analysis", dependencies=[Depends(auth)])
 def analyses(st=Depends(state)):

@@ -392,3 +392,11 @@ data class SignalChartSnapshot(val available: Boolean = false, val reason: Strin
     val source: String = "", val captured_at: String = "", val stale: Boolean = false,
     val signal_time: Long = 0, val candles: List<SignalChartBar> = emptyList(),
     val markers: List<SignalChartMarker> = emptyList())
+
+@Serializable
+data class CurrentSetup(val timeframe: String, val signal_time: Long, val direction: String,
+    val entry: Double, val stop_loss: Double, val take_profits: List<Double>,
+    val targets_touched: List<Boolean> = emptyList(), val stop_touched: Boolean = false,
+    val as_of: String, val source: String, val stale: Boolean = false, val chart: SignalChartSnapshot)
+@Serializable
+data class CurrentSetups(val symbol: String = "XAUUSD", val setups: List<CurrentSetup> = emptyList())

@@ -121,3 +121,21 @@ def test_signal_chart_saved_and_unavailable(client):
     assert response['candles']==saved['candles']
     assert 'chart_snapshot' not in str(client.get('/api/opportunities').json())
     assert client.get(f'/api/opportunities/{sid2}/chart',headers={'X-API-Key':'wrong'}).status_code==401
+
+
+def test_current_setups_separate_from_recommendations(client):
+    from app.db import repo
+    from tests.services.test_signal_chart import fixture,NOW
+    from app.services.signal_chart import current_setup
+    c,res,sig,o,cfg=fixture()
+    db=client.app.state.app.db
+    assert client.get('/api/current-setups').json()['setups']==[]
+    setup=current_setup(c,cfg,NOW,'TEST FIXTURE')
+    setup['chart']['timeframe']='M15'
+    repo.save_analysis(db,'XAUUSD',{'current_setups':{'M15':setup}},NOW)
+    response=client.get('/api/current-setups').json()
+    assert response['setups'][0]['timeframe']=='M15'
+    assert response['setups'][0]['signal_time']==sig.time
+    assert repo.list_signals(db)==[]
+    assert client.get('/api/notifications').json()==[]
+    assert client.get('/api/current-setups',headers={'X-API-Key':'wrong'}).status_code==401

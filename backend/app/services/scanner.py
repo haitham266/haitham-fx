@@ -67,6 +67,19 @@ async def scan(db: Database, md: MarketDataService, now: datetime, symbols: list
         result = analyze_asset(asset["symbol"], data, setup, events, now, cfg, data_source=source, context=context)
         payload = result.to_dict()
         payload["data_meta"] = {"stale_timeframes": meta["stale"], "errors": meta["errors"], "sources": meta["sources"]}
+        # A separate indicator-state view. It never feeds _store or notification rules.
+        if asset["symbol"] == "XAUUSD":
+            previous = repo.get_analysis(db, asset["symbol"])
+            current = dict((previous or {}).get("payload", {}).get("current_setups", {}))
+            for tf in (Timeframe.M15, Timeframe.H1, Timeframe.H4):
+                if tf not in data:
+                    continue
+                setup_view = signal_chart.current_setup(data[tf], cfg, now, source,
+                    current.get(tf.value), stale=tf.value in meta["stale"])
+                if setup_view:
+                    setup_view["chart"]["timeframe"] = tf.value
+                    current[tf.value] = setup_view
+            payload["current_setups"] = current
         repo.save_analysis(db, asset["symbol"], payload, result.as_of)
         summary.analysed += 1
         stale_setup = [t for t in setup if t.value in meta["stale"]]

@@ -38,6 +38,7 @@ class OpportunitiesVm(private val repo: TraderRepository) : ViewModel() {
     val state = _state.asStateFlow()
     val refreshing = MutableStateFlow(false)
     val methods = MutableStateFlow<Load<StrategyMethods>>(Load.Loading)
+    val current = MutableStateFlow<Result<com.haitham.traderintelligence.data.remote.CurrentSetups>?>(null)
     val selectedMethod = MutableStateFlow<String?>(null)
 
     init { load() }
@@ -46,6 +47,7 @@ class OpportunitiesVm(private val repo: TraderRepository) : ViewModel() {
 
     fun load() = viewModelScope.launch {
         refreshing.value = true
+        current.value = repo.currentSetups()
         methods.value = repo.strategies()
         val available = (methods.value as? Load.Ready)?.data?.methods.orEmpty()
         if (selectedMethod.value == null) selectedMethod.value = available.firstOrNull { it.enabled }?.key
@@ -70,6 +72,8 @@ fun OpportunitiesScreen(onOpenSignal: (Long) -> Unit) {
 
     val methods by vm.methods.collectAsState()
     val selected by vm.selectedMethod.collectAsState()
+    val current by vm.current.collectAsState()
+    var showCurrent by remember { mutableStateOf(true) }
     // Poll only while this screen is visible, so active target checks stay fresh.
     val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
     LaunchedEffect(lifecycle) {
@@ -84,6 +88,14 @@ fun OpportunitiesScreen(onOpenSignal: (Long) -> Unit) {
                 BrandHeader(compact = true)
             }
             TextButton(onClick = { vm.load() }) { Text(tr("تحديث ↻", "Refresh ↻")) }
+        }
+        FilterRow {
+            FilterRowItem(tr("الصفقة الحالية", "Current setup"), showCurrent) { showCurrent = true }
+            FilterRowItem(tr("التوصيات الجديدة", "New recommendations"), !showCurrent) { showCurrent = false }
+        }
+        if (showCurrent) {
+            CurrentSetupView(current) { vm.load() }
+            return@Column
         }
         FilterRow {
             (methods as? Load.Ready)?.data?.methods.orEmpty().forEach { method ->

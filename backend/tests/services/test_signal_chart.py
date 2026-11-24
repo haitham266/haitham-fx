@@ -61,3 +61,41 @@ def test_missing_signal_and_other_method_have_no_fake_snapshot():
     c,res,sig,o,cfg=fixture()
     o.setup_key='unmatched';assert snapshot(o,c,cfg) is None
     o.strategy='smc_zones';assert snapshot(o,c,cfg) is None
+
+
+def test_current_setup_keeps_old_stopped_signal_and_all_touch_history():
+    from app.services.signal_chart import current_setup
+    c,res,sig,o,cfg=fixture()
+    view=current_setup(c,cfg,NOW,'TEST FIXTURE')
+    assert view['signal_time']==sig.time
+    assert view['entry']==sig.entry and view['take_profits']==list(sig.targets)
+    assert len(view['chart']['candles']) and view['chart']['available']
+    # Existing setup levels and historical flags survive a rolling re-evaluation.
+    view['stop_touched']=True;view['targets_touched']=[True,True,True]
+    view['entry']+=.01
+    updated=current_setup(c,cfg,NOW+timedelta(days=60),'TEST FIXTURE',view)
+    assert updated['entry']==view['entry']
+    assert updated['stop_touched'] and all(updated['targets_touched'])
+    assert updated['signal_time']==sig.time # neither stop nor targets/age hide it
+    assert 'status' not in updated and 'result_r' not in updated
+
+
+def test_current_setup_changes_on_opposite_flip_and_never_inserts_signal():
+    from app.services.signal_chart import current_setup
+    c,res,sig,o,cfg=fixture()
+    previous={'signal_time':res.signals[-2].time,'entry':-1,'take_profits':[-2,-3,-4],
+              'stop_loss':-5,'targets_touched':[True]*3,'stop_touched':True}
+    updated=current_setup(c,cfg,NOW,'TEST FIXTURE',previous)
+    assert updated['signal_time']==sig.time and updated['entry']==sig.entry
+    assert updated['direction']!=res.signals[-2].direction.value
+
+
+def test_current_setup_no_recent_flip_retains_state_with_warning():
+    from app.services.signal_chart import current_setup
+    from tests.conftest import make_candles
+    c,res,sig,o,cfg=fixture()
+    previous=current_setup(c,cfg,NOW,'TEST FIXTURE')
+    short=make_candles([200.0]*50)
+    updated=current_setup(short,cfg,NOW,'TEST FIXTURE',previous)
+    assert updated['signal_time']==previous['signal_time'] and updated['stale']
+    assert current_setup(short,cfg,NOW,'TEST FIXTURE') is None

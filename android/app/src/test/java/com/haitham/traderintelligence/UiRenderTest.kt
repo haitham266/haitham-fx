@@ -132,4 +132,18 @@ class UiRenderTest {
         save("signal-chart-unavailable")
     }
 
+    @Test fun currentSetup() {
+        val json = kotlinx.serialization.json.Json { ignoreUnknownKeys = true }
+        val raw=javaClass.classLoader!!.getResourceAsStream("current-setup.json")!!.bufferedReader().readText()
+        val setup=json.decodeFromString(CurrentSetup.serializer(),raw)
+        compose.setContent { CompositionLocalProvider(LocalArabic provides true, LocalLayoutDirection provides LayoutDirection.Rtl) {
+            TraderTheme(true) { Surface { Column(Modifier.width(411.dp)) {
+                Text("بيانات تجريبية لمعاينة التصميم، ليست توصية تداول",Modifier.padding(16.dp),style=MaterialTheme.typography.labelSmall)
+                CurrentSetupView(Result.success(CurrentSetups(setups=listOf(setup)))) {}
+            } } }
+        } }
+        compose.onNodeWithText("الصفقة الحالية للمؤشر · الذهب").assertExists()
+        save("current-setup")
+    }
+
 }
