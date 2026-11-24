@@ -10,9 +10,15 @@ import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.haitham.traderintelligence.data.remote.Signal
+import com.haitham.traderintelligence.data.remote.StrategyMethods
+import androidx.compose.ui.text.font.FontWeight
+import com.haitham.traderintelligence.ui.theme.LocalTrade
+import kotlinx.coroutines.delay
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.haitham.traderintelligence.domain.Grades
 import com.haitham.traderintelligence.domain.Load
 import com.haitham.traderintelligence.domain.OpportunityFilter
@@ -31,6 +37,8 @@ class OpportunitiesVm(private val repo: TraderRepository) : ViewModel() {
     private val _state = MutableStateFlow<Load<List<Signal>>>(Load.Loading)
     val state = _state.asStateFlow()
     val refreshing = MutableStateFlow(false)
+    val methods = MutableStateFlow<Load<StrategyMethods>>(Load.Loading)
+    val selectedMethod = MutableStateFlow<String?>(null)
 
     init { load() }
 
@@ -38,6 +46,9 @@ class OpportunitiesVm(private val repo: TraderRepository) : ViewModel() {
 
     fun load() = viewModelScope.launch {
         refreshing.value = true
+        methods.value = repo.strategies()
+        val available = (methods.value as? Load.Ready)?.data?.methods.orEmpty()
+        if (selectedMethod.value == null) selectedMethod.value = available.firstOrNull { it.enabled }?.key
         _state.value = repo.opportunities(filter.value)
         refreshing.value = false
     }
@@ -55,42 +66,50 @@ fun OpportunitiesScreen(onOpenSignal: (Long) -> Unit) {
     val refreshing by vm.refreshing.collectAsState()
     val ar = LocalArabic.current
 
+    val methods by vm.methods.collectAsState()
+    val selected by vm.selectedMethod.collectAsState()
+    // Poll only while this screen is visible, so active target checks stay fresh.
+    val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(lifecycle) {
+        lifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.RESUMED) {
+            while (true) { delay(30_000); vm.load().join() }
+        }
+    }
     Column(Modifier.fillMaxSize()) {
-        Text(tr("الفرص اليومية", "Daily opportunities"), style = MaterialTheme.typography.titleLarge,
-             modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp))
-        FilterRow {
-            FilterChip(f.direction == null, { vm.update(f.copy(direction = null)) }, { Text(tr("الكل", "All")) })
-            FilterChip(f.direction == "BUY", { vm.update(f.copy(direction = "BUY")) }, { Text(Labels.direction("BUY", ar)) })
-            FilterChip(f.direction == "SELL", { vm.update(f.copy(direction = "SELL")) }, { Text(Labels.direction("SELL", ar)) })
-            Grades.all.forEach { g ->
-                FilterChip(g in f.grades, {
-                    vm.update(f.copy(grades = if (g in f.grades) f.grades - g else f.grades + g))
-                }, { Text(g) })
+        Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(tr("التوصيات", "Recommendations"), style = MaterialTheme.typography.headlineSmall)
+                Text("TRADER INTELLIGENCE", color = LocalTrade.current.muted, style = MaterialTheme.typography.labelSmall)
             }
+            TextButton(onClick = { vm.load() }) { Text(tr("تحديث ↻", "Refresh ↻")) }
         }
         FilterRow {
-            FilterChip(f.symbol == null, { vm.update(f.copy(symbol = null)) }, { Text(tr("كل الأصول", "All assets")) })
-            SYMBOLS.forEach { s -> FilterChip(f.symbol == s, { vm.update(f.copy(symbol = if (f.symbol == s) null else s)) }, { Text(s) }) }
+            (methods as? Load.Ready)?.data?.methods.orEmpty().forEach { method ->
+                FilterChip(selected == method.key, { vm.selectedMethod.value = method.key }, {
+                    Text(method.name + if (!method.enabled) tr(" · متوقفة", " · disabled") else "")
+                })
+            }
+        }
+        if (methods is Load.Failed) {
+            LoadView(methods, onRetry = { vm.load() }) { }
         }
         FilterRow {
-            FilterChip(f.timeframe == null, { vm.update(f.copy(timeframe = null)) }, { Text(tr("كل الأطر", "All TFs")) })
-            SETUP_TFS.forEach { t -> FilterChip(f.timeframe == t, { vm.update(f.copy(timeframe = if (f.timeframe == t) null else t)) }, { Text(t) }) }
-            listOf("CONFIRMED", "PENDING", "WATCH", "ACTIVE").forEach { st ->
-                FilterChip(st in f.statuses, {
-                    val next = if (st in f.statuses) f.statuses - st else f.statuses + st
-                    if (next.isNotEmpty()) vm.update(f.copy(statuses = next))
-                }, { Text(Labels.status(st, ar)) })
+            FilterChip(f.symbol == null, { vm.update(f.copy(symbol = null)) }, { Text(tr("الكل", "All")) })
+            listOf("XAUUSD" to tr("الذهب", "Gold"), "BTCUSD" to tr("البيتكوين", "Bitcoin"), "USOIL" to tr("النفط", "Oil")).forEach { (symbol, label) ->
+                FilterChip(f.symbol == symbol, { vm.update(f.copy(symbol = symbol)) }, { Text(label) })
             }
+            FilterChip(f.direction == "BUY", { vm.update(f.copy(direction = if (f.direction == "BUY") null else "BUY")) }, { Text(tr("شراء", "Buy")) })
+            FilterChip(f.direction == "SELL", { vm.update(f.copy(direction = if (f.direction == "SELL") null else "SELL")) }, { Text(tr("بيع", "Sell")) })
         }
         PullToRefreshBox(isRefreshing = refreshing, onRefresh = { vm.load() }, modifier = Modifier.fillMaxSize()) {
             LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp),
                        modifier = Modifier.fillMaxSize()) {
                 item {
                     LoadView(state, onRetry = { vm.load() }) { list ->
-                        if (list.isEmpty()) EmptyState(tr("لا توجد فرص بهذه الفلاتر.", "No opportunities for these filters."))
+                        if (list.none { it.strategy == selected }) EmptyState(tr("لا توجد فرص بهذه الفلاتر.", "No opportunities for these filters."))
                     }
                 }
-                val list = (state as? Load.Ready)?.data.orEmpty()
+                val list = (state as? Load.Ready)?.data.orEmpty().filter { it.strategy == selected }
                 items(list, key = { it.id }) { s -> SignalCard(s) { onOpenSignal(s.id) } }
             }
         }

@@ -32,12 +32,13 @@ object ApiFactory {
             .connectTimeout(10, TimeUnit.SECONDS)
             .readTimeout(120, TimeUnit.SECONDS) // manual scan / AI report can take a while
             .addInterceptor { chain ->
-                chain.proceed(chain.request().newBuilder().header("X-API-Key", apiKey).build())
+                chain.proceed(chain.request().newBuilder().apply { if (apiKey.startsWith("session:")) header("Authorization", "Bearer " + apiKey.removePrefix("session:")) else if (apiKey.isNotBlank()) header("X-API-Key", apiKey) }.build())
             }
             .apply {
                 if (BuildConfig.DEBUG) addInterceptor(HttpLoggingInterceptor().apply {
                     level = HttpLoggingInterceptor.Level.BASIC
                     redactHeader("X-API-Key")
+                    redactHeader("Authorization")
                 })
             }
             .build()

@@ -14,8 +14,8 @@ android {
         applicationId = "com.haitham.traderintelligence"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
-        versionName = "1.0.0"
+        versionCode = 2
+        versionName = "1.1.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
@@ -40,6 +40,10 @@ android {
                 signingConfigs.getByName("release") else signingConfigs.getByName("debug")
         }
         debug {
+            // Reproducible developer signing, supplied locally from the private backup.
+            if (System.getenv("TI_DEBUG_KEYSTORE_FILE") != null) {
+                signingConfig = signingConfigs.getByName("release")
+            }
             applicationIdSuffix = ".debug"
             versionNameSuffix = "-debug"
         }
@@ -49,6 +53,7 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
     kotlinOptions { jvmTarget = "17" }
+    testOptions { unitTests.isIncludeAndroidResources = true }
     buildFeatures { compose = true; buildConfig = true }
     packaging { resources.excludes += "/META-INF/{AL2.0,LGPL2.1}" }
 }
@@ -84,5 +89,8 @@ dependencies {
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
 
     testImplementation("junit:junit:4.13.2")
+    testImplementation("org.robolectric:robolectric:4.14.1")
+    testImplementation("androidx.compose.ui:ui-test-junit4")
+    debugImplementation("androidx.compose.ui:ui-test-manifest")
     testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.9.0")
 }

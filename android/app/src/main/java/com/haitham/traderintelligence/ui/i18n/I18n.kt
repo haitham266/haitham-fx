@@ -64,9 +64,9 @@ object Labels {
     }
 
     fun error(code: String, ar: Boolean) = when (code) {
-        "NOT_CONFIGURED" -> if (ar) "أدخل عنوان الخادم ومفتاح التطبيق من الإعدادات" else "Set the server URL and app key in Settings"
-        "UNAUTHORIZED" -> if (ar) "مفتاح التطبيق غير صحيح" else "Wrong app key"
-        "OFFLINE" -> if (ar) "تعذر الاتصال بالخادم — تأكد أن اللابتوب يعمل وعلى نفس الشبكة" else "Cannot reach the server"
+        "NOT_CONFIGURED" -> if (ar) "سجل الدخول للاتصال بالخادم" else "Set the server URL and app key in Settings"
+        "UNAUTHORIZED" -> if (ar) "انتهت الجلسة، سجل الدخول مجدداً" else "Wrong app key"
+        "OFFLINE" -> if (ar) "تعذر الاتصال بالخادم، تحقق من الإنترنت" else "Cannot reach the server"
         else -> code
     }
 }

@@ -11,6 +11,11 @@ import retrofit2.http.Path
 import retrofit2.http.Query
 
 interface TraderApi {
+    @POST("api/auth/login") suspend fun login(@Body body: AuthRequest): AuthResponse
+    @POST("api/auth/register") suspend fun register(@Body body: AuthRequest): AuthResponse
+    @POST("api/auth/logout") suspend fun logout(): JsonObject
+    @GET("api/app/version") suspend fun appVersion(): AppVersion
+    @GET("api/strategies") suspend fun strategies(): StrategyMethods
     @GET("api/health") suspend fun health(): Health
     @GET("api/dashboard") suspend fun dashboard(): Dashboard
 

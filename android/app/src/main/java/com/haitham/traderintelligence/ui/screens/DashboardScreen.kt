@@ -134,26 +134,37 @@ private fun DashboardBody(d: Dashboard, onOpenSignal: (Long) -> Unit, onOpenPerf
 @Composable
 fun PerformanceTiles(p: com.haitham.traderintelligence.data.remote.Performance) {
     val tc = LocalTrade.current
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            StatTile(tr("صفقات منفذة", "Filled trades"), "${p.filled}", tr("من ${p.signals} توصية", "of ${p.signals} ideas").takeIf { p.signals > 0 },
-                     tc.info, Modifier.weight(1f))
-            StatTile(tr("نسبة النجاح", "Win rate"), Fmt.num(p.win_rate, 1) + "%", tr("نتيجة نهائية موجبة", "final result > 0"),
-                     MaterialTheme.colorScheme.secondary, Modifier.weight(1f))
+            StatTile(tr("عدد الصفقات", "Closed trades"), "${p.filled}", tr("صفقات مغلقة", "closed trades"), tc.info, Modifier.weight(1f))
+            StatTile(tr("نسبة النجاح", "Win rate"), Fmt.num(p.win_rate, 2) + "%", null, MaterialTheme.colorScheme.secondary, Modifier.weight(1f))
         }
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            StatTile(tr("رابحة", "Wins"), "${p.wins}", null, tc.buy, Modifier.weight(1f), tc.buyBg)
-            StatTile(tr("خاسرة", "Losses"), "${p.losses}", null, tc.sell, Modifier.weight(1f), tc.sellBg)
-            StatTile(tr("تعادل", "B/E"), "${p.breakeven}", null, tc.muted, Modifier.weight(1f))
+            StatTile(tr("الصفقات الرابحة", "Winning trades"), "${p.wins}", tr("صفقات", "trades"), tc.buy, Modifier.weight(1f), tc.buyBg)
+            StatTile(tr("الصفقات الخاسرة", "Losing trades"), "${p.losses}", tr("صفقات", "trades"), tc.sell, Modifier.weight(1f), tc.sellBg)
+        }
+        TCard(Modifier.fillMaxWidth(), accent = MaterialTheme.colorScheme.primary) {
+            Text(tr("صافي الأرباح والخسائر", "Net profit / loss"), color = MaterialTheme.colorScheme.secondary, style = MaterialTheme.typography.titleMedium)
+            Spacer(Modifier.height(8.dp))
+            Text(Fmt.signed(p.net_money) + " $", color = if (p.total_r >= 0) tc.buy else tc.sell,
+                style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Bold,
+                modifier = Modifier.fillMaxWidth(), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+            Text(tr("مبلغ تقديري بعد التكاليف · ", "Estimated money after costs · ") + Fmt.signed(p.total_r) + " R",
+                color = tc.muted, style = MaterialTheme.typography.labelSmall)
         }
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            StatTile(tr("صافي النتيجة", "Net result"), Fmt.signed(p.total_r) + "R",
-                     Fmt.signed(p.net_money) + " $", if (p.total_r >= 0) tc.buy else tc.sell, Modifier.weight(1f))
-            StatTile(tr("التوقع لكل صفقة", "Expectancy"), Fmt.signed(p.expectancy_r, 2) + "R",
-                     tr("أقصى تراجع ", "Max DD ") + Fmt.num(p.max_drawdown_r, 1) + "R", tc.info, Modifier.weight(1f))
+            StatTile(tr("التوقع لكل صفقة", "Expectancy"), Fmt.signed(p.expectancy_r) + " R", null, tc.info, Modifier.weight(1f))
+            StatTile(tr("أقصى تراجع", "Max drawdown"), Fmt.num(p.max_drawdown_r, 2) + " R", null, tc.sell, Modifier.weight(1f))
         }
-        Text(tr("محسوبة بعد الـSpread والعمولة. الصفقة رابحة فقط إذا كانت نتيجتها النهائية موجبة — ليس بمجرد لمس TP1.",
-                "After spread & commission. A win means the final result is positive — not just touching TP1."),
-             color = tc.muted, style = MaterialTheme.typography.labelSmall)
+        Text(tr("تعادل: ${p.breakeven} · النتائج بعد السبريد والعمولة. الربح والخسارة مبالغ نقدية وليست نقاطاً.",
+            "Breakeven: ${p.breakeven} · After spread and commission. Money is not points."), color = tc.muted, style = MaterialTheme.typography.labelSmall)
+        if (p.by_grade.isNotEmpty()) {
+            SectionTitle(tr("الأداء حسب قوة الإشارة", "Performance by grade"))
+            TCard(Modifier.fillMaxWidth()) {
+                p.by_grade.forEach { (grade, stats) ->
+                    KeyValue(grade + " · ${stats.filled}", Fmt.num(stats.win_rate, 1) + "% · " + Fmt.signed(stats.total_r) + " R")
+                }
+            }
+        }
     }
 }

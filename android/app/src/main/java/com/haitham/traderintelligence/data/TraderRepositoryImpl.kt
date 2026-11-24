@@ -40,6 +40,7 @@ class TraderRepositoryImpl(
             db.cache().put(CacheEntity(key, AppJson.encodeToString(ser, data), now))
             Load.Ready(data, now, fromCache = false)
         } catch (e: Exception) {
+            if (e is HttpException && e.code() == 401) { settings.clearSession(); kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { db.clearAllTables() }; return Load.Failed("UNAUTHORIZED") }
             val msg = errorMessage(e)
             val c = runCatching { db.cache().get(key) }.getOrNull()
             if (c != null) {
@@ -53,6 +54,7 @@ class TraderRepositoryImpl(
     private suspend fun <T> call(block: suspend TraderApi.() -> T): Result<T> =
         try { Result.success(api().block()) } catch (e: Exception) { Result.failure(RuntimeException(errorMessage(e), e)) }
 
+    override suspend fun strategies() = cachedLoad("strategies", StrategyMethods.serializer()) { strategies() }
     override suspend fun health() = call { health() }
     override suspend fun dashboard(force: Boolean) = cachedLoad("dashboard", Dashboard.serializer()) { dashboard() }
 
@@ -67,8 +69,8 @@ class TraderRepositoryImpl(
 
     override suspend fun opportunity(id: Long) = cachedLoad("opp:$id", Signal.serializer()) { opportunity(id) }
     override suspend fun history(days: Int) = cachedLoad("history:$days", ListSerializer(Signal.serializer())) { history(days = days) }
-    override suspend fun performance(days: Int?, assetClass: String?) =
-        cachedLoad("perf:$days:$assetClass", Performance.serializer()) { performance(days, null, assetClass) }
+    override suspend fun performance(days: Int?, assetClass: String?, symbol: String?) =
+        cachedLoad("perf:$days:$assetClass:$symbol", Performance.serializer()) { performance(days, symbol, assetClass) }
     override suspend fun analyses() = cachedLoad("analyses", ListSerializer(Analysis.serializer())) { analyses() }
     override suspend fun candles(symbol: String, tf: String, limit: Int) = call { candles(symbol, tf, limit) }
     override suspend fun news(days: Int) = cachedLoad("news:$days", ListSerializer(NewsEvent.serializer())) { news(days) }

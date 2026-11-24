@@ -21,11 +21,9 @@ import com.haitham.traderintelligence.ui.screens.*
 private data class Tab(val route: String, val icon: ImageVector, val ar: String, val en: String)
 
 private val TABS = listOf(
-    Tab("dashboard", Icons.Default.Dashboard, "الرئيسية", "Home"),
-    Tab("opportunities", Icons.Default.TrendingUp, "الفرص", "Ideas"),
-    Tab("chart", Icons.Default.CandlestickChart, "الشارت", "Chart"),
-    Tab("news", Icons.Default.Event, "الأخبار", "News"),
-    Tab("more", Icons.Default.Menu, "المزيد", "More"),
+    Tab("opportunities", Icons.Default.TrendingUp, "التوصيات", "Signals"),
+    Tab("history", Icons.Default.BarChart, "الإحصائيات", "Statistics"),
+    Tab("more", Icons.Default.Person, "حسابي", "Account"),
 )
 
 @Composable
@@ -55,7 +53,7 @@ fun AppNav(dark: Boolean, startOnSettings: Boolean, openSignalId: Long?, onSigna
         }
     }) { pad ->
         val open: (Long) -> Unit = { nav.navigate("signal/$it") }
-        NavHost(nav, startDestination = "dashboard", modifier = Modifier.padding(pad)) {
+        NavHost(nav, startDestination = "opportunities", modifier = Modifier.padding(pad)) {
             composable("dashboard") { DashboardScreen(open) { nav.navigate("history") } }
             composable("opportunities") { OpportunitiesScreen(open) }
             composable("chart") { ChartScreen(dark) }

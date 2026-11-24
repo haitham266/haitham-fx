@@ -4,12 +4,13 @@ import com.haitham.traderintelligence.data.remote.*
 import kotlinx.serialization.json.JsonObject
 
 interface TraderRepository {
+    suspend fun strategies(): Load<StrategyMethods>
     suspend fun health(): Result<Health>
     suspend fun dashboard(force: Boolean = false): Load<Dashboard>
     suspend fun opportunities(filter: OpportunityFilter): Load<List<Signal>>
     suspend fun opportunity(id: Long): Load<Signal>
     suspend fun history(days: Int): Load<List<Signal>>
-    suspend fun performance(days: Int?, assetClass: String?): Load<Performance>
+    suspend fun performance(days: Int?, assetClass: String?, symbol: String? = null): Load<Performance>
     suspend fun analyses(): Load<List<Analysis>>
     suspend fun candles(symbol: String, tf: String, limit: Int = 200): Result<CandleSeries>
     suspend fun news(days: Int): Load<List<NewsEvent>>

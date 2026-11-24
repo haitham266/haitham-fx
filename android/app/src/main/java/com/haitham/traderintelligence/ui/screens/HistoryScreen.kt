@@ -24,11 +24,12 @@ class HistoryVm(private val repo: TraderRepository) : ViewModel() {
     val perf = MutableStateFlow<Load<Performance>>(Load.Loading)
     val assetClass = MutableStateFlow<String?>(null)
     val days = MutableStateFlow<Int?>(30)
+    val symbol = MutableStateFlow<String?>(null)
 
     init { load() }
 
     fun load() = viewModelScope.launch {
-        perf.value = repo.performance(days.value, assetClass.value)
+        perf.value = repo.performance(days.value, assetClass.value, symbol.value)
         history.value = repo.history(days.value ?: 3650)
     }
 }
@@ -43,11 +44,14 @@ fun HistoryScreen(onOpenSignal: (Long) -> Unit) {
     val perf by vm.perf.collectAsState()
     val cls by vm.assetClass.collectAsState()
     val days by vm.days.collectAsState()
+    val symbol by vm.symbol.collectAsState()
     LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         item {
-            Text(tr("سجل التوصيات والأداء", "Track record"), style = MaterialTheme.typography.titleLarge)
+            Text(tr("الإحصائيات", "Statistics"), style = MaterialTheme.typography.titleLarge)
             FilterRow {
-                CLASSES.forEach { (k, n) -> FilterRowItem(tr(n.first, n.second), cls == k) { vm.assetClass.value = k; vm.load() } }
+                listOf(null to tr("الكل", "All"), "XAUUSD" to tr("الذهب", "Gold"), "BTCUSD" to tr("البيتكوين", "Bitcoin"), "USOIL" to tr("النفط", "Oil")).forEach { (key, name) ->
+                    FilterRowItem(name, symbol == key) { vm.symbol.value = key; vm.load() }
+                }
             }
             FilterRow {
                 listOf(7, 30, 90, null).forEach { d ->
@@ -58,6 +62,6 @@ fun HistoryScreen(onOpenSignal: (Long) -> Unit) {
         item { LoadView(perf, onRetry = { vm.load() }) { p -> PerformanceTiles(p) } }
         item { SectionTitle(tr("كل التوصيات", "All signals")) }
         item { LoadView(history, onRetry = { vm.load() }) { if (it.isEmpty()) EmptyState(tr("لا يوجد سجل بعد", "No history yet")) } }
-        items((history as? Load.Ready)?.data.orEmpty(), key = { it.id }) { s -> SignalCard(s) { onOpenSignal(s.id) } }
+        items((history as? Load.Ready)?.data.orEmpty().filter { symbol == null || it.symbol == symbol }, key = { it.id }) { s -> SignalCard(s) { onOpenSignal(s.id) } }
     }
 }

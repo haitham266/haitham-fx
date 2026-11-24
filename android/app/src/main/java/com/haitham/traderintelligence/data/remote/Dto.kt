@@ -50,6 +50,8 @@ data class Signal(
     val result_r: Double? = null,
     val result_money: Double? = null,
     val tps_hit: Int = 0,
+    val strategy: String = "",
+    val targets_hit: List<Boolean> = emptyList(),
     val events: List<SignalEvent> = emptyList(),
     val ai_review: AiReview? = null,
 ) {
@@ -72,6 +74,7 @@ data class Performance(
     val max_drawdown_money: Double? = null,
     val cancelled_or_expired: Int = 0,
     val note: String? = null,
+    val by_grade: Map<String, Performance> = emptyMap(),
 )
 
 @Serializable
@@ -358,3 +361,17 @@ data class MacroSnapshot(
     val dollar: DollarState? = null,
     val configured: MacroConfigured = MacroConfigured(),
 )
+
+@Serializable
+data class StrategyMethod(val key: String, val name: String, val enabled: Boolean = false)
+@Serializable
+data class StrategyMethods(val methods: List<StrategyMethod> = emptyList())
+
+@Serializable
+data class AuthRequest(val email: String, val password: String)
+@Serializable
+data class AccountUser(val id: Long, val email: String, val role: String = "user", val created_at: String = "")
+@Serializable
+data class AuthResponse(val access_token: String, val user: AccountUser)
+@Serializable
+data class AppVersion(val version_code: Int = 0, val version_name: String = "", val apk_url: String = "", val sha256: String = "", val min_supported_code: Int = 0)

@@ -7,7 +7,11 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
-import androidx.compose.runtime.Composable
+import androidx.compose.runtime.*
+import androidx.compose.ui.platform.LocalContext
+import com.haitham.traderintelligence.TraderApp
+import com.haitham.traderintelligence.data.remote.ApiFactory
+import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -18,15 +22,23 @@ import com.haitham.traderintelligence.ui.theme.LocalTrade
 
 @Composable
 fun MoreScreen(navigate: (String) -> Unit) {
+    val app = LocalContext.current.applicationContext as TraderApp
+    val scope = rememberCoroutineScope()
     Column(Modifier.verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text(tr("المزيد", "More"), style = MaterialTheme.typography.titleLarge)
-        Entry(Icons.Default.AutoAwesome, tr("المحلل الذكي والماكرو", "AI analyst & macro")) { navigate("ai") }
-        Entry(Icons.Default.Insights, tr("التحليل اليومي لكل أصل", "Daily analysis per asset")) { navigate("analysis") }
-        Entry(Icons.Default.Description, tr("التقرير اليومي", "Daily report")) { navigate("report") }
-        Entry(Icons.Default.Calculate, tr("إدارة المخاطر وحاسبة اللوت", "Risk & lot calculator")) { navigate("risk") }
-        Entry(Icons.Default.History, tr("سجل التوصيات والأداء", "Track record")) { navigate("history") }
-        Entry(Icons.AutoMirrored.Filled.List, tr("إدارة الأصول", "Watch-list")) { navigate("assets") }
-        Entry(Icons.Default.Settings, tr("الإعدادات", "Settings")) { navigate("settings") }
+        Text("TRADER INTELLIGENCE", style = MaterialTheme.typography.headlineSmall)
+        Text(tr("طرق التداول والتوصيات", "Trading methods and recommendations"), color = LocalTrade.current.muted)
+        Entry(Icons.Default.BarChart, tr("الإحصائيات وسجل الصفقات", "Statistics and trade history")) { navigate("history") }
+        Entry(Icons.Default.Calculate, tr("حاسبة المخاطر", "Risk calculator")) { navigate("risk") }
+        Entry(Icons.Default.Settings, tr("الاتصال والمظهر", "Connection and appearance")) { navigate("settings") }
+        Entry(Icons.Default.Logout, tr("تسجيل الخروج", "Sign out")) {
+            scope.launch {
+                val p = app.container.settings.current()
+                runCatching { ApiFactory.create(p.serverUrl, p.apiKey).logout() }
+                app.container.settings.clearSession()
+                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { app.container.database.clearAllTables() }
+            }
+        }
         Text(tr("هذا التطبيق للتحليل والتوصيات فقط ولا ينفذ أي صفقات. التداول بالرافعة عالي المخاطر.",
                 "Analysis only — no orders are ever placed. Leveraged trading is high risk."),
              color = LocalTrade.current.muted, style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(top = 12.dp))

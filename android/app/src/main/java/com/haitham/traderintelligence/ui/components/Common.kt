@@ -57,7 +57,7 @@ fun StatTile(label: String, value: String, sub: String? = null, color: Color, mo
     TCard(modifier, accent = color, background = background) {
         Text(label, color = color, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
         Spacer(Modifier.height(6.dp))
-        Text(value, style = MaterialTheme.typography.headlineSmall, fontFamily = Mono,
+        Text("\u200E" + value, style = MaterialTheme.typography.headlineSmall, fontFamily = Mono,
              modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
         if (sub != null) Text(sub, style = MaterialTheme.typography.labelSmall, color = LocalTrade.current.muted,
                               modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
@@ -180,38 +180,60 @@ fun <T> LoadView(state: Load<T>, onRetry: () -> Unit, content: @Composable (T) -
 fun SignalCard(s: Signal, onClick: () -> Unit) {
     val tc = LocalTrade.current
     val ar = LocalArabic.current
-    TCard(Modifier.fillMaxWidth(), accent = if (s.isBuy) tc.buy else tc.sell, onClick = onClick) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
+    val hitCount = (0..2).count { s.targets_hit.getOrNull(it) ?: (it < s.tps_hit) }
+    TCard(Modifier.fillMaxWidth(), accent = MaterialTheme.colorScheme.primary, onClick = onClick) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Column(Modifier.weight(1f)) {
-                Text(s.symbol, style = MaterialTheme.typography.titleLarge)
-                Text(Labels.status(s.status, ar) + " · " + Fmt.time(s.issued_at),
-                     color = statusColor(s.status), style = MaterialTheme.typography.labelMedium)
+                Text(s.symbol, style = MaterialTheme.typography.headlineSmall, fontFamily = Mono)
+                Text(if (s.strategy == "trend_targets") "Haitham Target Trend" else tr("طريقة مستقلة", "Independent method"),
+                    style = MaterialTheme.typography.labelSmall, color = tc.muted)
             }
-            Pill(s.timeframe, MaterialTheme.colorScheme.primary)
-            Spacer(Modifier.width(6.dp))
-            DirectionPill(s.direction)
+            Pill(s.timeframe, MaterialTheme.colorScheme.secondary)
+            Pill(if (s.isBuy) tr("شراء ↗", "BUY ↗") else tr("بيع ↘", "SELL ↘"), if (s.isBuy) tc.buy else tc.sell)
         }
-        Spacer(Modifier.height(10.dp))
+        Spacer(Modifier.height(8.dp))
+        Text(Labels.status(s.status, ar) + " · " + Fmt.time(s.issued_at), color = statusColor(s.status), style = MaterialTheme.typography.labelSmall)
+        Spacer(Modifier.height(14.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            MiniBox(tr("الدخول", "Entry"), Fmt.price(s.entry), MaterialTheme.colorScheme.onSurface, Modifier.weight(1f))
-            MiniBox(tr("الوقف", "Stop"), Fmt.price(s.stop_loss), tc.sell, Modifier.weight(1f))
-            MiniBox("TP1", Fmt.price(s.take_profits.firstOrNull()), tc.buy, Modifier.weight(1f))
+            MiniBox(tr("سعر الدخول", "Entry price"), Fmt.price(s.entry), MaterialTheme.colorScheme.onSurface, Modifier.weight(1f))
+            MiniBox(tr("وقف الخسارة", "Stop loss"), Fmt.price(s.stop_loss), tc.sell, Modifier.weight(1f))
         }
         Spacer(Modifier.height(10.dp))
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(s.grade, color = gradeColor(s.grade), fontWeight = FontWeight.Bold, fontSize = 18.sp)
-            Spacer(Modifier.width(8.dp))
-            Text("${s.score.toInt()}/100", fontFamily = Mono, color = tc.muted)
-            Spacer(Modifier.width(10.dp))
-            ScoreDots(s.score)
-            Spacer(Modifier.weight(1f))
-            val rr = s.risk_reward.getOrNull(1) ?: s.risk_reward.firstOrNull()
-            if (rr != null) Text("R:R 1:${Fmt.num(rr, 1)}", fontFamily = Mono, color = tc.info, fontSize = 13.sp)
+        TCard(Modifier.fillMaxWidth(), accent = MaterialTheme.colorScheme.secondary) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(tr("قوة الإشارة", "Signal strength"), modifier = Modifier.weight(1f), color = tc.muted, style = MaterialTheme.typography.labelMedium)
+                Text("\u200E${s.score.toInt()} / 100", color = tc.gold, fontFamily = Mono, fontWeight = FontWeight.Bold)
+                Spacer(Modifier.width(8.dp))
+                Pill(s.grade, gradeColor(s.grade))
+            }
+            Spacer(Modifier.height(8.dp))
+            LinearProgressIndicator(progress = { (s.score / 100).toFloat().coerceIn(0f, 1f) }, modifier = Modifier.fillMaxWidth().height(5.dp), color = tc.buy)
+        }
+        Spacer(Modifier.height(14.dp))
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text(tr("أهداف الصفقة", "Trade targets"), modifier = Modifier.weight(1f), fontWeight = FontWeight.Bold)
+            Text("\u200E$hitCount / 3", color = tc.buy, fontFamily = Mono)
+        }
+        Spacer(Modifier.height(10.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            repeat(3) { i ->
+                val hit = s.targets_hit.getOrNull(i) ?: (i < s.tps_hit)
+                val color = if (hit) tc.buy else tc.muted
+                Column(Modifier.weight(1f).clip(RoundedCornerShape(14.dp))
+                    .background(if (hit) tc.buy.copy(alpha = 0.12f) else MaterialTheme.colorScheme.surfaceVariant)
+                    .border(1.dp, color.copy(alpha = 0.5f), RoundedCornerShape(14.dp)).padding(vertical = 12.dp, horizontal = 4.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text("TP${i + 1}" + if (hit) "  ✔" else "", color = color, fontWeight = FontWeight.Bold)
+                    Spacer(Modifier.height(10.dp))
+                    Text(Fmt.price(s.take_profits.getOrNull(i)), fontFamily = Mono, fontWeight = FontWeight.Bold, fontSize = 13.sp, maxLines = 1)
+                    Spacer(Modifier.height(8.dp))
+                    Text(if (hit) tr("تم تحقيقه", "Achieved") else tr("قيد الانتظار", "Pending"), color = color, fontSize = 10.sp)
+                }
+            }
         }
         if (s.result_r != null) {
-            Spacer(Modifier.height(6.dp))
-            Text(tr("النتيجة: ", "Result: ") + Fmt.signed(s.result_r) + "R  (" + Fmt.signed(s.result_money) + "$)",
-                 color = if (s.result_r > 0) tc.buy else if (s.result_r < 0) tc.sell else tc.muted, fontFamily = Mono)
+            Spacer(Modifier.height(10.dp))
+            Text(tr("النتيجة: ", "Result: ") + Fmt.signed(s.result_r) + " R", color = if (s.result_r >= 0) tc.buy else tc.sell, fontFamily = Mono)
         }
     }
 }

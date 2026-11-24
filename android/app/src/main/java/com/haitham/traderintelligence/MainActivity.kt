@@ -55,7 +55,11 @@ class MainActivity : ComponentActivity() {
             ) {
                 TraderTheme(dark) {
                     Surface(color = MaterialTheme.colorScheme.background) {
-                        AppNav(dark, startOnSettings, openSignal.value, onSignalOpened = { openSignal.value = null })
+                        com.haitham.traderintelligence.ui.components.UpdatePrompt(app.container.settings)
+                        if (!p.configured) com.haitham.traderintelligence.ui.screens.LoginScreen(app.container.settings)
+                        else {
+                            AppNav(dark, false, openSignal.value, onSignalOpened = { openSignal.value = null })
+                        }
                     }
                 }
             }

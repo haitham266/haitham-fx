@@ -57,42 +57,20 @@ class SettingsVm(private val repo: TraderRepository, val store: SettingsStore) :
 fun SettingsScreen(onOpenAssets: () -> Unit) {
     val vm = appViewModel { SettingsVm(it.repository, it.settings) }
     val prefs by vm.store.prefs.collectAsState(initial = LocalPrefs())
-    val server by vm.server.collectAsState()
-    val health by vm.health.collectAsState()
-    val saved by vm.saved.collectAsState()
     val scope = rememberCoroutineScope()
     val tc = LocalTrade.current
-    val ar = LocalArabic.current
-    var url by remember(prefs.serverUrl) { mutableStateOf(prefs.serverUrl) }
-    var key by remember(prefs.apiKey) { mutableStateOf(prefs.apiKey) }
-
-    Column(Modifier.verticalScroll(rememberScrollState()).padding(16.dp)) {
-        Text(tr("الإعدادات", "Settings"), style = MaterialTheme.typography.titleLarge)
-
-        SectionTitle(tr("الاتصال بالخادم (اللابتوب)", "Server connection (your laptop)"))
-        TCard(Modifier.fillMaxWidth()) {
-            OutlinedTextField(url, { url = it }, label = { Text(tr("عنوان الخادم مثل 192.168.1.10:8000", "Server, e.g. 192.168.1.10:8000")) },
-                singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri), modifier = Modifier.fillMaxWidth())
-            OutlinedTextField(key, { key = it }, label = { Text(tr("مفتاح التطبيق APP_API_TOKEN", "App key (APP_API_TOKEN)")) },
-                singleLine = true, visualTransformation = PasswordVisualTransformation(), modifier = Modifier.fillMaxWidth())
-            Spacer(Modifier.height(8.dp))
-            Button(onClick = { vm.connect(url, key) }, modifier = Modifier.fillMaxWidth()) { Text(tr("حفظ واختبار الاتصال", "Save & test")) }
-            health?.let { h ->
-                Spacer(Modifier.height(8.dp))
-                h.fold({ hh ->
-                    Banner(tr("متصل ✓ — المزودون: ", "Connected ✓ — providers: ") +
-                           hh.configured_providers.joinToString().ifEmpty { tr("لا يوجد مزود مُعدّ!", "none configured!") },
-                           if (hh.configured_providers.isEmpty()) tc.warn else tc.buy)
-                    hh.providers.forEach { p ->
-                        Text("${p.provider}: " + (if (p.ok == 1) "OK" else (p.last_error ?: "error")),
-                             color = if (p.ok == 1) tc.buy else tc.sell, style = MaterialTheme.typography.labelSmall)
-                    }
-                }, { Banner(Labels.error(it.message ?: "", ar), tc.sell) })
-            }
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        Text(tr("إعدادات الحساب", "Account settings"), style = MaterialTheme.typography.headlineSmall)
+        TCard(Modifier.fillMaxWidth(), accent = MaterialTheme.colorScheme.primary) {
+            Text(tr("البريد الإلكتروني", "Email"), color = tc.muted)
+            Text(prefs.accountEmail)
+            Spacer(Modifier.height(14.dp))
+            Text(tr("الخادم المتصل", "Connected server"), color = tc.muted)
+            Text(prefs.serverUrl, style = MaterialTheme.typography.bodySmall)
+            TextButton(onClick = { scope.launch { vm.store.clearSession() } }) { Text(tr("تغيير الخادم وتسجيل الدخول", "Change server and sign in")) }
         }
-
-        SectionTitle(tr("المظهر واللغة", "Appearance & language"))
         TCard(Modifier.fillMaxWidth()) {
+            Text(tr("المظهر واللغة", "Appearance and language"), style = MaterialTheme.typography.titleMedium)
             FilterRow {
                 FilterRowItem("العربية", prefs.language == "ar") { scope.launch { vm.store.setLanguage("ar") } }
                 FilterRowItem("English", prefs.language == "en") { scope.launch { vm.store.setLanguage("en") } }
@@ -100,24 +78,17 @@ fun SettingsScreen(onOpenAssets: () -> Unit) {
             FilterRow {
                 FilterRowItem(tr("داكن", "Dark"), prefs.theme == "dark") { scope.launch { vm.store.setTheme("dark") } }
                 FilterRowItem(tr("فاتح", "Light"), prefs.theme == "light") { scope.launch { vm.store.setTheme("light") } }
-                FilterRowItem(tr("حسب النظام", "System"), prefs.theme == "system") { scope.launch { vm.store.setTheme("system") } }
             }
-            Text(tr("مصدر أسعار الشارت", "Chart price feed"), modifier = Modifier.padding(top = 8.dp))
-            FilterRow {
-                FilterRowItem("OANDA", prefs.chartSource == "tv_oanda") { scope.launch { vm.store.setChartSource("tv_oanda") } }
-                FilterRowItem("FOREX.com", prefs.chartSource == "tv_forexcom") { scope.launch { vm.store.setChartSource("tv_forexcom") } }
-            }
-            Text(tr("OANDA يطابق أسعار التحليل. FOREX.com قد يختلف بفارق بسيط.", "OANDA matches the analysis prices; FOREX.com may differ slightly."),
-                 color = tc.muted, style = MaterialTheme.typography.labelSmall)
         }
-
-        SectionTitle(tr("الأصول", "Assets"))
-        OutlinedButton(onClick = onOpenAssets, modifier = Modifier.fillMaxWidth()) { Text(tr("إدارة قائمة الأصول", "Manage watch-list")) }
-
-        SectionTitle(tr("إعدادات الخادم", "Server settings"))
-        saved?.let { Banner(if (it == "OK") tr("تم الحفظ", "Saved") else Labels.error(it, ar), if (it == "OK") tc.buy else tc.sell); Spacer(Modifier.height(6.dp)) }
-        LoadView(server, onRetry = { vm.loadServer() }) { s -> ServerSettings(s, vm, prefs, scope) }
-        Spacer(Modifier.height(32.dp))
+        TCard(Modifier.fillMaxWidth()) {
+            Text(tr("الإشعارات", "Notifications"), style = MaterialTheme.typography.titleMedium)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(tr("تنبيهات التوصيات", "Signal notifications"), modifier = Modifier.weight(1f))
+                Switch(prefs.notificationsEnabled, { scope.launch { vm.store.setNotificationsEnabled(it) } })
+            }
+        }
+        Text(tr("الإصدار ", "Version ") + com.haitham.traderintelligence.BuildConfig.VERSION_NAME, color = tc.muted)
+        Text(tr("يُفحص التحديث عند فتح التطبيق. التثبيت يتطلب موافقتك من Android.", "Updates are checked when the app opens. Android asks you to confirm installation."), color = tc.muted, style = MaterialTheme.typography.bodySmall)
     }
 }
 

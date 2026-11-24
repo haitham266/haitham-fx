@@ -1,0 +1,87 @@
+package com.haitham.traderintelligence
+
+import android.graphics.Bitmap
+import androidx.compose.foundation.layout.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.test.*
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.dp
+import com.haitham.traderintelligence.data.remote.*
+import com.haitham.traderintelligence.ui.components.*
+import com.haitham.traderintelligence.ui.screens.PerformanceTiles
+import com.haitham.traderintelligence.ui.i18n.LocalArabic
+import com.haitham.traderintelligence.ui.theme.TraderTheme
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import java.io.File
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [28], qualifiers = "w411dp-h891dp-420dpi", application = android.app.Application::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@org.robolectric.annotation.LooperMode(org.robolectric.annotation.LooperMode.Mode.PAUSED)
+class UiRenderTest {
+    @get:Rule val compose = createAndroidComposeRule<androidx.activity.ComponentActivity>()
+    private fun save(name: String) {
+        compose.waitForIdle()
+        val view = compose.activity.window.decorView
+        val bitmap = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
+        compose.runOnUiThread { view.draw(android.graphics.Canvas(bitmap)) }
+        File("/downloads/" + name + ".png").outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+    }
+    @Test fun signalCard() {
+        compose.setContent {
+            CompositionLocalProvider(LocalArabic provides true, LocalLayoutDirection provides LayoutDirection.Rtl) {
+                TraderTheme(true) { Surface {
+                    Column(Modifier.width(411.dp).padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                        Text("التوصيات", style = MaterialTheme.typography.headlineSmall)
+                        FilterChip(true, {}, { Text("Haitham Target Trend") })
+                        Text("بيانات تجريبية لمعاينة التصميم", style = MaterialTheme.typography.labelSmall)
+                        SignalCard(Signal(1,"XAUUSD","BUY","M15","ACTIVE","A",73.0,3945.0,3932.68,3898.96,
+                            take_profits=listOf(3942.796,3956.284,3966.4),issued_at="2026-11-24T08:00:00Z",expires_at="2026-11-25T08:00:00Z",
+                            strategy="trend_targets",targets_hit=listOf(true,false,false))) {}
+                    }
+                } }
+            }
+        }
+        compose.onNodeWithText("TP1  ✔").assertExists()
+        compose.onNodeWithText("TP3").assertExists()
+        save("verified-signal-card")
+    }
+    @Test fun statistics() {
+        compose.setContent {
+            CompositionLocalProvider(LocalArabic provides true, LocalLayoutDirection provides LayoutDirection.Rtl) {
+                TraderTheme(true) { Surface {
+                    Column(Modifier.width(411.dp).padding(16.dp), verticalArrangement=Arrangement.spacedBy(12.dp)) {
+                        Text("الإحصائيات", style=MaterialTheme.typography.headlineSmall)
+                        Row(horizontalArrangement=Arrangement.spacedBy(6.dp)) {
+                            listOf("الكل", "الذهب", "البيتكوين", "النفط").forEach { label -> FilterChip(label=="الذهب", {}, {Text(label)}) }
+                        }
+                        Text("بيانات تجريبية لمعاينة التصميم", style=MaterialTheme.typography.labelSmall)
+                        PerformanceTiles(Performance(filled=17,wins=14,losses=3,win_rate=82.35,total_r=16.08,net_money=1608.0,expectancy_r=0.946,max_drawdown_r=2.14))
+                    }
+                } }
+            }
+        }
+        compose.onNodeWithText("\u200E82.35%").assertExists()
+        save("verified-statistics")
+    }
+    @Test fun login() {
+        compose.setContent {
+            CompositionLocalProvider(LocalArabic provides true, LocalLayoutDirection provides LayoutDirection.Rtl) {
+                TraderTheme(true) { Surface { com.haitham.traderintelligence.ui.screens.LoginScreen(com.haitham.traderintelligence.data.prefs.SettingsStore(compose.activity)) } }
+            }
+        }
+        compose.onNodeWithText("تسجيل الدخول").assertExists()
+        save("verified-login")
+    }
+
+}

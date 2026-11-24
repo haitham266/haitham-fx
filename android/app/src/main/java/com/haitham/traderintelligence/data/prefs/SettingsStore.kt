@@ -16,6 +16,7 @@ private val Context.dataStore by preferencesDataStore(name = "app_prefs")
 data class LocalPrefs(
     val serverUrl: String = "",
     val apiKey: String = "",
+    val accountEmail: String = "",
     val language: String = "ar",      // ar | en
     val theme: String = "dark",       // dark | light | system
     val chartSource: String = "tv_oanda",
@@ -27,7 +28,10 @@ data class LocalPrefs(
 
 /** Device-only preferences. Broker keys never live here — only the URL + app token of YOUR server. */
 class SettingsStore(private val context: Context) {
+    private val secure = SessionCipher(context)
     private object K {
+        val session = stringPreferencesKey("session_encrypted")
+        val email = stringPreferencesKey("account_email")
         val url = stringPreferencesKey("server_url")
         val key = stringPreferencesKey("api_key")
         val lang = stringPreferencesKey("language")
@@ -43,7 +47,8 @@ class SettingsStore(private val context: Context) {
 
     private fun Preferences.toPrefs() = LocalPrefs(
         serverUrl = this[K.url] ?: "",
-        apiKey = this[K.key] ?: "",
+        apiKey = this[K.session]?.let { runCatching { "session:" + secure.decrypt(it) }.getOrDefault("") } ?: this[K.key] ?: "",
+        accountEmail = this[K.email] ?: "",
         language = this[K.lang] ?: "ar",
         theme = this[K.theme] ?: "dark",
         chartSource = this[K.chart] ?: "tv_oanda",
@@ -51,8 +56,13 @@ class SettingsStore(private val context: Context) {
         notificationsEnabled = this[K.notifOn] ?: true,
     )
 
+    suspend fun setSession(url: String, token: String, email: String) = context.dataStore.edit {
+        it[K.url] = url; it[K.session] = secure.encrypt(token); it[K.email] = email; it.remove(K.key)
+    }
+    suspend fun clearSession() = context.dataStore.edit { it.remove(K.session); it.remove(K.key); it.remove(K.email) }
     suspend fun setServer(url: String, key: String) = context.dataStore.edit {
-        it[K.url] = url; it[K.key] = key
+        it[K.url] = url
+        if (!key.startsWith("session:")) { it[K.key] = key; it.remove(K.session); it.remove(K.email) }
     }
     suspend fun setLanguage(v: String) = context.dataStore.edit { it[K.lang] = v }
     suspend fun setTheme(v: String) = context.dataStore.edit { it[K.theme] = v }
