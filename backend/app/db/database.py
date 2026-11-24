@@ -32,6 +32,11 @@ SCHEMA_VERSION = 2
 _ADDITIVE_COLUMNS: dict[str, list[tuple[str, str]]] = {
     "notifications": [("provider_id", "TEXT"), ("source_trade_key", "TEXT"), ("event_type", "TEXT")],
 }
+# PostgreSQL columns created too narrow that must be widened in place (SQLite INTEGER is 64-bit
+# already, so this applies to PG only). Widening never rewrites values and is lossless.
+_WIDEN_COLUMNS_PG: dict[str, list[str]] = {
+    "iron_channel_events": ["update_id", "channel_id", "message_id"],
+}
 _SQLITE_SCHEMA = Path(__file__).with_name("schema.sql")
 _PG_SCHEMA = Path(__file__).with_name("schema_pg.sql")
 _PG_SCHEMES = ("postgres://", "postgresql://")
@@ -239,6 +244,14 @@ class PostgresDatabase(_BaseDB):
             for table, cols in _ADDITIVE_COLUMNS.items():
                 for name, coltype in cols:
                     t.execute(f"ALTER TABLE {table} ADD COLUMN IF NOT EXISTS {name} {coltype}")
+            for table, cols in _WIDEN_COLUMNS_PG.items():
+                for name in cols:
+                    row = t.execute(
+                        "SELECT data_type FROM information_schema.columns "
+                        "WHERE table_schema=current_schema() AND table_name=? AND column_name=?",
+                        (table, name)).fetchone()
+                    if row and row[0] == "integer":
+                        t.execute(f"ALTER TABLE {table} ALTER COLUMN {name} TYPE BIGINT")
             if t.execute("SELECT 1 FROM schema_version").fetchone() is None:
                 t.execute("INSERT INTO schema_version(version) VALUES (?)", (SCHEMA_VERSION,))
 
