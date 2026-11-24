@@ -102,3 +102,22 @@ def test_macro_and_ai_without_keys(client):
     assert m["configured"]["claude"] in (True, False) and "session" in m
     r = client.get("/api/ai/brief?symbol=XAUUSD")
     assert r.status_code == 404
+
+
+def test_signal_chart_saved_and_unavailable(client):
+    from tests.services.test_signal_chart import fixture
+    from app.services.signal_chart import snapshot
+    from app.db import repo
+    c,res,sig,o,cfg=fixture()
+    db=client.app.state.app.db
+    sid=repo.insert_signal(db,o)
+    assert client.get(f'/api/opportunities/{sid}/chart').json()=={'available':False,'reason':'snapshot_unavailable'}
+    assert client.get('/api/opportunities/999999/chart').status_code==404
+    o.setup_key+=':another'
+    saved=snapshot(fixture()[3],c,cfg)
+    sid2=repo.insert_signal(db,o,saved)
+    response=client.get(f'/api/opportunities/{sid2}/chart').json()
+    assert response['available'] and response['signal_time']==sig.time
+    assert response['candles']==saved['candles']
+    assert 'chart_snapshot' not in str(client.get('/api/opportunities').json())
+    assert client.get(f'/api/opportunities/{sid2}/chart',headers={'X-API-Key':'wrong'}).status_code==401

@@ -35,7 +35,7 @@ class RiskVm(private val repo: TraderRepository) : ViewModel() {
 
     init { loadJournal() }
 
-    fun loadJournal() = viewModelScope.launch { repo.journal().onSuccess { journal.value = it } }
+    fun loadJournal() = viewModelScope.launch { repo.journal().onSuccess { journal.value = it.filter { e -> visibleAppAsset(e.symbol) } } }
 
     fun calc(req: RiskRequest) = viewModelScope.launch {
         busy.value = true

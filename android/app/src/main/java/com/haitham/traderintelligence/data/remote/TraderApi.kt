@@ -41,6 +41,9 @@ interface TraderApi {
     @GET("api/analysis") suspend fun analyses(): List<Analysis>
     @GET("api/analysis/{symbol}") suspend fun analysis(@Path("symbol") symbol: String): Analysis
 
+    @GET("api/opportunities/{id}/chart")
+    suspend fun signalChart(@Path("id") id: Long): SignalChartSnapshot
+
     @GET("api/candles/{symbol}")
     suspend fun candles(@Path("symbol") symbol: String, @Query("tf") tf: String, @Query("limit") limit: Int = 200): CandleSeries
 

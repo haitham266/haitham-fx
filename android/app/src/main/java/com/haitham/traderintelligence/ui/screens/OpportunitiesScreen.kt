@@ -54,7 +54,9 @@ class OpportunitiesVm(private val repo: TraderRepository) : ViewModel() {
     }
 }
 
-val SYMBOLS = listOf("XAUUSD", "XAGUSD", "EURUSD", "GBPUSD", "USDJPY", "GBPJPY", "AUDUSD", "USDCAD", "NAS100", "US500", "BTCUSD")
+val SYMBOLS = listOf("XAUUSD", "XAGUSD", "EURUSD", "GBPUSD", "USDJPY", "GBPJPY", "AUDUSD", "USDCAD", "NAS100", "US500")
+fun visibleAppAsset(symbol: String): Boolean = symbol.uppercase() !in setOf("BTCUSD", "BTCUSDT", "XBTUSD", "USOIL", "UKOIL", "WTI", "BRENT", "XTIUSD", "XBRUSD")
+
 val SETUP_TFS = listOf("M15", "M30", "H1", "H4")
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -95,7 +97,7 @@ fun OpportunitiesScreen(onOpenSignal: (Long) -> Unit) {
         }
         FilterRow {
             FilterChip(f.symbol == null, { vm.update(f.copy(symbol = null)) }, { Text(tr("الكل", "All")) })
-            listOf("XAUUSD" to tr("الذهب", "Gold"), "BTCUSD" to tr("البيتكوين", "Bitcoin"), "USOIL" to tr("النفط", "Oil")).forEach { (symbol, label) ->
+            listOf("XAUUSD" to tr("الذهب", "Gold")).forEach { (symbol, label) ->
                 FilterChip(f.symbol == symbol, { vm.update(f.copy(symbol = symbol)) }, { Text(label) })
             }
             FilterChip(f.direction == "BUY", { vm.update(f.copy(direction = if (f.direction == "BUY") null else "BUY")) }, { Text(tr("شراء", "Buy")) })
@@ -112,10 +114,10 @@ fun OpportunitiesScreen(onOpenSignal: (Long) -> Unit) {
                        modifier = Modifier.fillMaxSize()) {
                 item {
                     LoadView(state, onRetry = { vm.load() }) { list ->
-                        if (list.none { it.strategy == selected }) EmptyState(tr("لا توجد فرص بهذه الفلاتر.", "No opportunities for these filters."))
+                        if (list.none { it.strategy == selected && visibleAppAsset(it.symbol) }) EmptyState(tr("لا توجد فرص بهذه الفلاتر.", "No opportunities for these filters."))
                     }
                 }
-                val list = (state as? Load.Ready)?.data.orEmpty().filter { it.strategy == selected }
+                val list = (state as? Load.Ready)?.data.orEmpty().filter { it.strategy == selected && visibleAppAsset(it.symbol) }
                 items(list, key = { it.id }) { s -> SignalCard(s) { onOpenSignal(s.id) } }
             }
         }

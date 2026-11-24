@@ -215,9 +215,12 @@ SIGNAL_JSON = ("payload", "track_state")
 OPEN_STATUSES = (SignalStatus.CONFIRMED.value, SignalStatus.PENDING.value, SignalStatus.ACTIVE.value)
 
 
-def insert_signal(db: Database, o: Opportunity) -> int | None:
+def insert_signal(db: Database, o: Opportunity, chart_snapshot: dict | None = None) -> int | None:
     """Insert a new opportunity; returns id, or None if this setup was already issued."""
     tps = o.take_profits + [None, None]
+    payload = o.to_dict()
+    if chart_snapshot is not None:
+        payload["chart_snapshot"] = chart_snapshot
     return db.insert_id(
         """INSERT INTO signals(setup_key, symbol, direction, timeframe, status, grade, score,
            market_price, entry, stop_loss, tp1, tp2, tp3, payload, issued_at, expires_at, updated_at,
@@ -225,7 +228,7 @@ def insert_signal(db: Database, o: Opportunity) -> int | None:
            ON CONFLICT(setup_key) DO NOTHING""",
         (o.setup_key, o.symbol, o.direction.value, o.timeframe.value, o.status.value, o.grade.value,
          o.score.total, o.market_price, o.entry, o.stop_loss, tps[0], tps[1], tps[2],
-         json.dumps(o.to_dict(), ensure_ascii=False), iso(o.issued_at), iso(o.expires_at),
+         json.dumps(payload, ensure_ascii=False, allow_nan=False), iso(o.issued_at), iso(o.expires_at),
          iso(o.issued_at), o.data_source))
 
 

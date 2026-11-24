@@ -67,6 +67,8 @@ class TrendResult:
     sma_low: float
     signals: list[SignalEvaluation]
     trend_path: list = field(default_factory=list)   # per-bar trend (None/True/False)
+    upper_path: list = field(default_factory=list)
+    lower_path: list = field(default_factory=list)
 
     @property
     def direction(self) -> Direction | None:
@@ -158,4 +160,5 @@ def compute(c: Candles, cfg: TrendTargetsConfig | None = None) -> TrendResult:
     else:
         trend_value = float(sma_low[-1] if last_trend else sma_high[-1])
     return TrendResult(last_trend, trend_value, float(atr_value[-1]),
-                       float(sma_high[-1]), float(sma_low[-1]), signals, trend)
+                       float(sma_high[-1]), float(sma_low[-1]), signals, trend,
+                       sma_high.tolist(), sma_low.tolist())

@@ -67,7 +67,7 @@ fun AssetsScreen(onBack: () -> Unit) {
             item { err?.let { Banner(Labels.error(it, ar), tc.sell) } }
             item { LoadView(state, onRetry = { vm.load() }) { } }
             val ready = (state as? Load.Ready)?.data
-            items(ready?.assets.orEmpty(), key = { it.symbol }) { a ->
+            items(ready?.assets.orEmpty().filter { visibleAppAsset(it.symbol) }, key = { it.symbol }) { a ->
                 TCard(Modifier.fillMaxWidth(), accent = if (a.enabled) MaterialTheme.colorScheme.primary else null) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         IconButton(onClick = { vm.save(buildJsonObject { put("symbol", a.symbol); put("favorite", !a.favorite) }) }) {

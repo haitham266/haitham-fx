@@ -132,6 +132,17 @@ def opportunity(signal_id: int, st=Depends(state)):
     return out
 
 
+@router.get("/opportunities/{signal_id}/chart", dependencies=[Depends(auth)])
+def signal_chart(signal_id: int, st=Depends(state)):
+    s = repo.get_signal(st.db, signal_id)
+    if not s:
+        raise HTTPException(404, "not found")
+    chart = s["payload"].get("chart_snapshot")
+    if not chart:
+        return {"available": False, "reason": "snapshot_unavailable"}
+    return {"available": True, **chart}
+
+
 @router.get("/history", dependencies=[Depends(auth)])
 def history(symbol: Optional[str] = None, days: int = 90, limit: int = 500, st=Depends(state)):
     rows = repo.list_signals(st.db, symbol=symbol, since=now() - timedelta(days=days), limit=limit, order="time")

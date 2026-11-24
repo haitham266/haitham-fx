@@ -35,7 +35,6 @@ fun defaultTvSymbol(symbol: String, source: String): String {
     return when (symbol) {
         "NAS100" -> if (forexcom) "FOREXCOM:NSXUSD" else "OANDA:NAS100USD"
         "US500" -> if (forexcom) "FOREXCOM:SPXUSD" else "OANDA:SPX500USD"
-        "BTCUSD" -> "BITSTAMP:BTCUSD"
         else -> (if (forexcom) "FOREXCOM:" else "OANDA:") + symbol
     }
 }
@@ -50,7 +49,7 @@ fun ChartScreen(dark: Boolean, initialSymbol: String = "XAUUSD") {
     val source = prefs?.chartSource ?: "tv_oanda"
     val tvSymbol = assets.firstOrNull { it.symbol == symbol }?.provider_symbols?.get(source)
         ?: defaultTvSymbol(symbol, source)
-    val symbols = assets.filter { it.enabled }.map { it.symbol }.ifEmpty { SYMBOLS }
+    val symbols = assets.filter { it.enabled && visibleAppAsset(it.symbol) }.map { it.symbol }.ifEmpty { SYMBOLS }
 
     Column(Modifier.fillMaxSize()) {
         FilterRow { symbols.forEach { s -> FilterRowItem(s, s == symbol) { symbol = s } } }

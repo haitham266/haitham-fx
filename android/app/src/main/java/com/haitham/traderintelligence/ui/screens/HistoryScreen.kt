@@ -35,7 +35,7 @@ class HistoryVm(private val repo: TraderRepository) : ViewModel() {
 }
 
 private val CLASSES = listOf(null to ("الكل" to "All"), "metal" to ("المعادن" to "Metals"), "fx" to ("العملات" to "FX"),
-                             "index" to ("المؤشرات" to "Indices"), "crypto" to ("الكريبتو" to "Crypto"))
+                             "index" to ("المؤشرات" to "Indices"))
 
 @Composable
 fun HistoryScreen(onOpenSignal: (Long) -> Unit) {
@@ -49,7 +49,7 @@ fun HistoryScreen(onOpenSignal: (Long) -> Unit) {
         item {
             Text(tr("الإحصائيات", "Statistics"), style = MaterialTheme.typography.titleLarge)
             FilterRow {
-                listOf(null to tr("الكل", "All"), "XAUUSD" to tr("الذهب", "Gold"), "BTCUSD" to tr("البيتكوين", "Bitcoin"), "USOIL" to tr("النفط", "Oil")).forEach { (key, name) ->
+                listOf(null to tr("الكل", "All"), "XAUUSD" to tr("الذهب", "Gold")).forEach { (key, name) ->
                     FilterRowItem(name, symbol == key) { vm.symbol.value = key; vm.load() }
                 }
             }
@@ -62,6 +62,6 @@ fun HistoryScreen(onOpenSignal: (Long) -> Unit) {
         item { LoadView(perf, onRetry = { vm.load() }) { p -> PerformanceTiles(p) } }
         item { SectionTitle(tr("كل التوصيات", "All signals")) }
         item { LoadView(history, onRetry = { vm.load() }) { if (it.isEmpty()) EmptyState(tr("لا يوجد سجل بعد", "No history yet")) } }
-        items((history as? Load.Ready)?.data.orEmpty().filter { symbol == null || it.symbol == symbol }, key = { it.id }) { s -> SignalCard(s) { onOpenSignal(s.id) } }
+        items((history as? Load.Ready)?.data.orEmpty().filter { visibleAppAsset(it.symbol) && (symbol == null || it.symbol == symbol) }, key = { it.id }) { s -> SignalCard(s) { onOpenSignal(s.id) } }
     }
 }

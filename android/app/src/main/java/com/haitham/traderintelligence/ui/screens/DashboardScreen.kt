@@ -104,7 +104,7 @@ private fun DashboardBody(d: Dashboard, onOpenSignal: (Long) -> Unit, onOpenPerf
             StatTile(tr("بيع", "Sell"), "${d.today.sell}", null, tc.sell, Modifier.weight(1f), tc.sellBg)
         }
         SectionTitle(tr("أقوى فرصة حاليًا", "Strongest idea now"))
-        if (d.strongest != null) SignalCard(d.strongest) { onOpenSignal(d.strongest.id) }
+        if (d.strongest != null && visibleAppAsset(d.strongest.symbol)) SignalCard(d.strongest) { onOpenSignal(d.strongest.id) }
         else EmptyState(tr("لا توجد فرصة مستوفية للشروط الآن. هذا طبيعي — المحرك لا يُصدر إشارات بدون شروط كاملة.",
                            "No setup meets the rules right now — the engine doesn't force signals."))
         SectionTitle(tr("أداء التوصيات (30 يوم)", "Track record (30 days)")) {
@@ -114,7 +114,7 @@ private fun DashboardBody(d: Dashboard, onOpenSignal: (Long) -> Unit, onOpenPerf
         SectionTitle(tr("انحياز الأسواق", "Market bias"))
         TCard(Modifier.fillMaxWidth()) {
             if (d.biases.isEmpty()) Text(tr("لم يتم التحليل بعد — اضغط فحص الآن", "Not analysed yet — tap Scan now"), color = tc.muted)
-            d.biases.forEach { b ->
+            d.biases.filter { visibleAppAsset(it.symbol) }.forEach { b ->
                 Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(b.symbol, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
                     if (b.stale.isNotEmpty()) { Pill(tr("بيانات قديمة", "stale"), tc.warn); Spacer(Modifier.width(6.dp)) }

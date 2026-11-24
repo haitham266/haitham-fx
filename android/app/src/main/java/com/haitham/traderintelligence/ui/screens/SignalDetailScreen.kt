@@ -31,7 +31,7 @@ import kotlinx.coroutines.launch
 
 class SignalDetailVm(private val repo: TraderRepository, private val id: Long) : ViewModel() {
     val state = MutableStateFlow<Load<Signal>>(Load.Loading)
-    val candles = MutableStateFlow<CandleSeries?>(null)
+    val chart = MutableStateFlow<Result<SignalChartSnapshot>?>(null)
     val risk = MutableStateFlow<Result<RiskResult>?>(null)
     val journalMsg = MutableStateFlow<String?>(null)
 
@@ -41,7 +41,8 @@ class SignalDetailVm(private val repo: TraderRepository, private val id: Long) :
         val s = repo.opportunity(id)
         state.value = s
         if (s is Load.Ready) {
-            candles.value = repo.candles(s.data.symbol, s.data.timeframe, 120).getOrNull()
+            chart.value = null
+            chart.value = repo.signalChart(id)
             risk.value = repo.riskCalc(RiskRequest(s.data.symbol, s.data.direction, s.data.entry, s.data.stop_loss))
         }
     }
@@ -72,11 +73,13 @@ fun SignalDetailScreen(id: Long, onBack: () -> Unit) {
 private fun Detail(s: Signal, vm: SignalDetailVm) {
     val tc = LocalTrade.current
     val ar = LocalArabic.current
-    val candles by vm.candles.collectAsState()
+    val chart by vm.chart.collectAsState()
     val risk by vm.risk.collectAsState()
     val jmsg by vm.journalMsg.collectAsState()
 
     SignalCard(s) {}
+    Spacer(Modifier.height(16.dp))
+    SignalChartPanel(s, chart) { vm.load() }
     Spacer(Modifier.height(16.dp))
     Text(tr("الأسعار من شمعة الإشارة. لا ينفذ التطبيق أي أوامر تداول.", "Prices are from the signal candle. This app does not place trades."), color = tc.muted, style = MaterialTheme.typography.bodySmall)
     TextButton(onClick = { vm.load() }) { Text(tr("تحديث حالة الأهداف", "Refresh target status")) }

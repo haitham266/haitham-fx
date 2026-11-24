@@ -95,4 +95,41 @@ class UiRenderTest {
         save("verified-password-reset")
     }
 
+    private fun chartPreview(direction: String) {
+        val data = kotlinx.serialization.json.Json { ignoreUnknownKeys = true }
+        val raw = javaClass.classLoader!!.getResourceAsStream("chart-$direction.json")!!.bufferedReader().readText()
+        val obj = data.parseToJsonElement(raw) as kotlinx.serialization.json.JsonObject
+        val signal = data.decodeFromJsonElement(Signal.serializer(), obj.getValue("signal"))
+        val chart = data.decodeFromJsonElement(SignalChartSnapshot.serializer(), obj.getValue("chart"))
+        compose.setContent {
+            CompositionLocalProvider(LocalArabic provides true, LocalLayoutDirection provides LayoutDirection.Rtl) {
+                TraderTheme(true) { Surface {
+                    Column(Modifier.width(411.dp).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        BrandHeader(compact = true)
+                        Text("تفاصيل الصفقة · " + if(direction == "buy") "شراء" else "بيع", style = MaterialTheme.typography.headlineSmall)
+                        Text("بيانات تجريبية لمعاينة التصميم، ليست توصية تداول", style = MaterialTheme.typography.labelSmall)
+                        SignalChartPanel(signal, Result.success(chart)) {}
+                        Text("Haitham Target Trend · TP1 / TP2 / TP3", style = MaterialTheme.typography.labelSmall)
+                    }
+                } }
+            }
+        }
+        compose.onNodeWithText("شارت الإشارة").assertExists()
+        save("signal-chart-$direction")
+    }
+    @Test fun chartBuy() = chartPreview("buy")
+    @Test fun chartSell() = chartPreview("sell")
+
+    @Test fun chartOldSignal() {
+        val signal = Signal(1,"XAUUSD","BUY","H1","ACTIVE","A",75.0,200.0,199.0,195.0,
+            take_profits=listOf(203.0,207.0,211.0),issued_at="2026-11-24T08:00:00Z",expires_at="2026-11-25T08:00:00Z")
+        compose.setContent { CompositionLocalProvider(LocalArabic provides true, LocalLayoutDirection provides LayoutDirection.Rtl) {
+            TraderTheme(true) { Surface { Column(Modifier.width(411.dp).padding(16.dp)) {
+                SignalChartPanel(signal, Result.success(SignalChartSnapshot())) {}
+            } } }
+        } }
+        compose.onNodeWithText("الشارت غير متاح لهذه الإشارة القديمة. يُحفظ مع الإشارات الجديدة فقط.").assertExists()
+        save("signal-chart-unavailable")
+    }
+
 }

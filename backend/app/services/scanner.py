@@ -9,7 +9,7 @@ from ..db import repo
 from ..db.database import Database
 from ..engine.detector import DetectorConfig, MarketContext, analyze_asset
 from ..engine.models import SignalStatus, Timeframe
-from . import ai_analyst
+from . import ai_analyst, signal_chart
 from .market_data import MarketDataService
 
 log = logging.getLogger(__name__)
@@ -78,7 +78,8 @@ async def scan(db: Database, md: MarketDataService, now: datetime, symbols: list
             if not asset["spec_verified"]:
                 opp.warnings.append("مواصفات العقد غير مؤكدة — راجعها قبل حساب اللوت")
             await _apply_ai(db, opp, payload, macro_view, settings, use_ai)
-            _store(db, opp, settings, summary)
+            _store(db, opp, settings, summary, candles=data.get(opp.timeframe), cfg=cfg,
+                   stale=opp.timeframe.value in meta["stale"])
     return summary
 
 
@@ -101,12 +102,13 @@ async def _apply_ai(db: Database, opp, analysis: dict, macro: dict, settings: di
         opp.status = SignalStatus.WATCH
 
 
-def _store(db: Database, opp, settings: dict, summary: ScanSummary) -> None:
+def _store(db: Database, opp, settings: dict, summary: ScanSummary, *, candles=None, cfg=None, stale=False) -> None:
     existing = repo.get_signal_by_key(db, opp.setup_key)
     if existing is None:
         if opp.status is SignalStatus.WATCH and opp.score.total < settings["scan"]["min_score_actionable"] - 10:
             return  # don't flood history with weak watch-only ideas
-        sid = repo.insert_signal(db, opp)
+        chart = signal_chart.snapshot(opp, candles, cfg, stale=stale) if cfg is not None else None
+        sid = repo.insert_signal(db, opp, chart)
         if sid is None:
             return
         if opp.status in ACTIONABLE:

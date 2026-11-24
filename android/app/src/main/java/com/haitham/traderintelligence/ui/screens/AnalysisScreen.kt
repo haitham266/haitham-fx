@@ -43,7 +43,8 @@ fun AnalysisScreen() {
     LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         item { Text(tr("التحليل اليومي", "Daily analysis"), style = MaterialTheme.typography.titleLarge) }
         item {
-            LoadView(state, onRetry = { vm.load() }) { list ->
+            LoadView(state, onRetry = { vm.load() }) { all ->
+                val list = all.filter { visibleAppAsset(it.symbol) }
                 if (list.isEmpty()) EmptyState(tr("لا يوجد تحليل بعد — شغّل الفحص من الرئيسية", "No analysis yet — run a scan"))
                 else {
                     val cur = list.firstOrNull { it.symbol == selected } ?: list.first()

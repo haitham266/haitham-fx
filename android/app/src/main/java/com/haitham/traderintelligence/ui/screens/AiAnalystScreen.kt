@@ -78,7 +78,7 @@ fun AiAnalystScreen() {
             }
         }
         FilterRow {
-            listOf("XAUUSD", "XAGUSD", "EURUSD", "GBPUSD", "USDJPY", "NAS100", "BTCUSD").forEach { s ->
+            listOf("XAUUSD", "XAGUSD", "EURUSD", "GBPUSD", "USDJPY", "NAS100").forEach { s ->
                 FilterRowItem(s, s == sym) { sym = s; vm.select(s) }
             }
         }

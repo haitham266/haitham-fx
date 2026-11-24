@@ -380,3 +380,15 @@ data class AppVersion(val version_code: Int = 0, val version_name: String = "", 
 data class ResetEmail(val email: String)
 @Serializable
 data class ResetPassword(val email: String, val code: String, val new_password: String)
+
+@Serializable
+data class SignalChartBar(val t: Long, val o: Double, val h: Double, val l: Double, val c: Double,
+                          val band: Double? = null, val up: Boolean? = null)
+@Serializable
+data class SignalChartMarker(val t: Long, val direction: String)
+@Serializable
+data class SignalChartSnapshot(val available: Boolean = false, val reason: String? = null,
+    val schema_version: Int = 1, val symbol: String = "", val timeframe: String = "",
+    val source: String = "", val captured_at: String = "", val stale: Boolean = false,
+    val signal_time: Long = 0, val candles: List<SignalChartBar> = emptyList(),
+    val markers: List<SignalChartMarker> = emptyList())
