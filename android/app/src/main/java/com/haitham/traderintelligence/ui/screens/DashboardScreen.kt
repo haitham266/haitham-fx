@@ -146,7 +146,7 @@ fun PerformanceTiles(p: com.haitham.traderintelligence.data.remote.Performance) 
         TCard(Modifier.fillMaxWidth(), accent = MaterialTheme.colorScheme.primary) {
             Text(tr("صافي الأرباح والخسائر", "Net profit / loss"), color = MaterialTheme.colorScheme.secondary, style = MaterialTheme.typography.titleMedium)
             Spacer(Modifier.height(8.dp))
-            Text(Fmt.signed(p.net_money) + " $", color = if (p.total_r >= 0) tc.buy else tc.sell,
+            Text("\u200E" + Fmt.signed(p.net_money) + " $", color = if (p.total_r >= 0) tc.buy else tc.sell,
                 style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Bold,
                 modifier = Modifier.fillMaxWidth(), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
             Text(tr("مبلغ تقديري بعد التكاليف · ", "Estimated money after costs · ") + Fmt.signed(p.total_r) + " R",

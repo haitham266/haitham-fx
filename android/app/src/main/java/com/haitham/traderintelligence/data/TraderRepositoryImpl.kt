@@ -52,7 +52,10 @@ class TraderRepositoryImpl(
     }
 
     private suspend fun <T> call(block: suspend TraderApi.() -> T): Result<T> =
-        try { Result.success(api().block()) } catch (e: Exception) { Result.failure(RuntimeException(errorMessage(e), e)) }
+        try { Result.success(api().block()) } catch (e: Exception) {
+            if (e is HttpException && e.code() == 401) { settings.clearSession(); db.cache().clear() }
+            Result.failure(RuntimeException(errorMessage(e), e))
+        }
 
     override suspend fun strategies() = cachedLoad("strategies", StrategyMethods.serializer()) { strategies() }
     override suspend fun health() = call { health() }
