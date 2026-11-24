@@ -1,6 +1,6 @@
 # Android release and updates
 
-Version 1.1.0 uses account sign-in, encrypted device sessions and three main pages: recommendations, statistics and account. The server URL stays configurable. No shared server administration key is bundled.
+Version 1.1.1 uses account sign-in, encrypted device sessions and three main pages: recommendations, statistics and account. The production HTTPS server is built in; an advanced login fallback can change it. No shared server administration key is bundled.
 
 Build Android with Java 17 and Android SDK 35. Minimum supported device is Android 8.0 (API 26).
 
@@ -10,7 +10,7 @@ The long-lived signing keystore is backed up privately in the owner's Drive fold
 
 To sign a debug build, set TI_DEBUG_KEYSTORE_FILE, TI_KEYSTORE_FILE, TI_KEYSTORE_PASSWORD, TI_KEY_PASSWORD and TI_KEY_ALIAS in the build environment, then run ./gradlew assembleDebug. Do not store passwords in source or shell history.
 
-The previous 1.0.0 APK used a lost debug key. Uninstall that APK once before installing 1.1.0. Subsequent versions signed with the backed-up key can update in place.
+The previous 1.0.0 APK used a lost debug key. Uninstall that APK once before installing 1.1.1. Subsequent versions signed with the backed-up key can update in place.
 
 ## In-app updates
 
@@ -20,4 +20,4 @@ APK delivery needs a public HTTPS binary URL, not a private GitHub login page. B
 
 ## Deployment
 
-Deploy the backend from the same branch. Configure its administrator bootstrap securely before opening registration. Production accounts require HTTPS. The app has no built-in public server, market-data credentials or sample recommendations.
+Deploy the backend from the same branch. Configure its administrator bootstrap securely before opening registration. Production accounts require HTTPS. The built-in server is https://trader-intelligence.onrender.com/ . No market-data credentials or sample recommendations are bundled.

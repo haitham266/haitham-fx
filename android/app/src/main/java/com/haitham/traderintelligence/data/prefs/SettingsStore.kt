@@ -14,7 +14,7 @@ import kotlinx.coroutines.flow.map
 private val Context.dataStore by preferencesDataStore(name = "app_prefs")
 
 data class LocalPrefs(
-    val serverUrl: String = "",
+    val serverUrl: String = "https://trader-intelligence.onrender.com/",
     val apiKey: String = "",
     val accountEmail: String = "",
     val language: String = "ar",      // ar | en
@@ -46,7 +46,7 @@ class SettingsStore(private val context: Context) {
     suspend fun current(): LocalPrefs = prefs.first()
 
     private fun Preferences.toPrefs() = LocalPrefs(
-        serverUrl = this[K.url] ?: "",
+        serverUrl = this[K.url] ?: "https://trader-intelligence.onrender.com/",
         apiKey = this[K.session]?.let { runCatching { "session:" + secure.decrypt(it) }.getOrDefault("") } ?: this[K.key] ?: "",
         accountEmail = this[K.email] ?: "",
         language = this[K.lang] ?: "ar",
