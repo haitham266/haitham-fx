@@ -11,6 +11,7 @@ from ..engine.detector import DetectorConfig, MarketContext, analyze_asset
 from ..engine.models import SignalStatus, Timeframe
 from . import ai_analyst, signal_chart
 from .market_data import MarketDataService
+from .trade_notification_titles import trade_title
 
 log = logging.getLogger(__name__)
 ACTIONABLE = (SignalStatus.CONFIRMED, SignalStatus.PENDING)
@@ -137,11 +138,11 @@ def _store(db: Database, opp, settings: dict, summary: ScanSummary, *, candles=N
         tag = "مؤكدة" if opp.status is SignalStatus.CONFIRMED else "تنتظر التأكيد"
         repo.add_notification(
             db, f"signal:{sid}:new", "NEW_SIGNAL",
-            f"فرصة {d} {opp.symbol} ({opp.grade.value}) — {tag}",
+            trade_title(opp.strategy, f"فرصة {d} ({opp.grade.value})، {tag}", opp.symbol),
             f"دخول {opp.entry:g} | وقف {opp.stop_loss:g} | TP1 {opp.take_profits[0]:g} | "
             f"تقييم {opp.score.total:.0f}/100 | {opp.timeframe.value}"
             + (f" | الذكاء الاصطناعي: {opp.ai_review['verdict']}" if opp.ai_review else ""), sid)
         if opp.status is SignalStatus.CONFIRMED and settings["notifications"]["entry_zone"]:
             repo.add_notification(db, f"signal:{sid}:CONFIRMED", "CONFIRMED",
-                                  f"تحقق شرط التأكيد {opp.symbol}",
+                                  trade_title(opp.strategy, "تحقق شرط التأكيد", opp.symbol),
                                   f"{d} — " + (opp.reasons[-1] if opp.reasons else ""), sid)

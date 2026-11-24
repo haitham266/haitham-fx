@@ -11,6 +11,7 @@ from ..engine.models import Direction, SignalStatus, Timeframe
 from ..engine.risk import ConversionError, position_size
 from ..engine.tracker import Costs, ManagementPlan, TrackEvent, TrackState, step
 from .market_data import DataUnavailable, MarketDataService
+from .trade_notification_titles import trade_title
 
 log = logging.getLogger(__name__)
 
@@ -143,5 +144,5 @@ def _notify(db: Database, sig: dict, ev: TrackEvent, settings: dict) -> None:
         return
     d = "شراء" if sig["direction"] == "BUY" else "بيع"
     repo.add_notification(db, f"signal:{sig['id']}:{ev.kind}", ev.kind,
-                          f"{title} — {sig['symbol']}",
+                          trade_title((sig.get("payload") or {}).get("strategy"), title, sig["symbol"]),
                           f"{d} {sig['symbol']} {sig['timeframe']} | السعر {ev.price:g}", sig["id"])
