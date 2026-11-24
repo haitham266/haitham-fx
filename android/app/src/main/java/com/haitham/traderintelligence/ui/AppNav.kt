@@ -82,12 +82,13 @@ fun ProviderWorkspace(dark: Boolean, startOnSettings: Boolean, openSignalId: Lon
 
 /** Provider selection is intentionally not persisted across cold launches. */
 @Composable
-fun AppNav(dark: Boolean, startOnSettings: Boolean, openSignalId: Long?, onSignalOpened: () -> Unit) {
+fun AppNav(dark: Boolean, startOnSettings: Boolean, openSignalId: Long?, openProviderId: String? = null, onSignalOpened: () -> Unit) {
     var providerId by rememberSaveable { mutableStateOf<String?>(null) }
     // Existing notification links belong to the original provider. Future notification
     // formats must carry a provider ID before another provider can receive deep links.
-    LaunchedEffect(openSignalId) {
-        if(openSignalId != null) providerId = "haitham-target-trend"
+    LaunchedEffect(openSignalId,openProviderId) {
+        val route=com.haitham.traderintelligence.work.notificationDestination(openProviderId,openSignalId)
+        if(route.providerId!=null) { providerId=route.providerId; if(route.signalId==null) onSignalOpened() }
     }
     val provider=SIGNAL_PROVIDERS.firstOrNull { it.id==providerId }
     if(provider==null) SignalProvidersScreen(SIGNAL_PROVIDERS) { providerId=it }

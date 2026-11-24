@@ -269,6 +269,9 @@ data class AppNotification(
     val body: String,
     val signal_id: Long? = null,
     val created_at: String,
+    val provider_id: String? = null,
+    val source_trade_key: String? = null,
+    val event_type: String? = null,
 )
 
 @Serializable

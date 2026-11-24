@@ -26,6 +26,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
+    private val openProvider=mutableStateOf<String?>(null)
     private val openSignal = mutableStateOf<Long?>(null)
     private val askPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) {}
 
@@ -58,7 +59,7 @@ class MainActivity : ComponentActivity() {
                         com.haitham.traderintelligence.ui.components.UpdatePrompt(app.container.settings)
                         if (!p.configured) com.haitham.traderintelligence.ui.screens.LoginScreen(app.container.settings)
                         else {
-                            AppNav(dark, false, openSignal.value, onSignalOpened = { openSignal.value = null })
+                            AppNav(dark, false, openSignal.value, openProviderId=openProvider.value, onSignalOpened = { openSignal.value = null; openProvider.value=null })
                         }
                     }
                 }
@@ -73,7 +74,9 @@ class MainActivity : ComponentActivity() {
 
     private fun handleIntent(intent: Intent?) {
         val id = intent?.getLongExtra(Notifier.EXTRA_SIGNAL_ID, -1L) ?: -1L
-        if (id > 0) openSignal.value = id
+        val route=com.haitham.traderintelligence.work.notificationDestination(intent?.getStringExtra(Notifier.EXTRA_PROVIDER_ID),id.takeIf {it>0})
+        openProvider.value=route.providerId
+        openSignal.value=route.signalId
     }
 
 }
