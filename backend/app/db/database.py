@@ -250,7 +250,7 @@ class PostgresDatabase(_BaseDB):
                         "SELECT data_type FROM information_schema.columns "
                         "WHERE table_schema=current_schema() AND table_name=? AND column_name=?",
                         (table, name)).fetchone()
-                    if row and row[0] == "integer":
+                    if row and row["data_type"] == "integer":
                         t.execute(f"ALTER TABLE {table} ALTER COLUMN {name} TYPE BIGINT")
             if t.execute("SELECT 1 FROM schema_version").fetchone() is None:
                 t.execute("INSERT INTO schema_version(version) VALUES (?)", (SCHEMA_VERSION,))
