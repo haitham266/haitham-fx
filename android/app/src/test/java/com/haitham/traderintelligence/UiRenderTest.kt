@@ -146,4 +146,28 @@ class UiRenderTest {
         save("current-setup")
     }
 
+    @Test fun providersPicker() {
+        var selected: String? = null
+        compose.setContent { CompositionLocalProvider(LocalArabic provides true, LocalLayoutDirection provides LayoutDirection.Rtl) {
+            TraderTheme(true) { Surface {
+                com.haitham.traderintelligence.ui.screens.SignalProvidersScreen(com.haitham.traderintelligence.ui.SIGNAL_PROVIDERS) { selected=it }
+            } }
+        } }
+        compose.onNodeWithText("مزودو الإشارات").assertExists()
+        compose.onNodeWithText("Haitham Target Trend").assertExists()
+        save("signal-providers")
+        compose.onNodeWithText("فتح المزود").performClick()
+        org.junit.Assert.assertEquals("haitham-target-trend",selected)
+    }
+    @Test fun providerRegistryIsExtensible() {
+        val first=com.haitham.traderintelligence.ui.SIGNAL_PROVIDERS.first()
+        val second=first.copy(id="test-only-second-provider",name="TEST FIXTURE SECOND",methodKeys=setOf("fixture"))
+        var selected: String?=null
+        compose.setContent { TraderTheme(true) { Surface {
+            com.haitham.traderintelligence.ui.screens.SignalProvidersScreen(listOf(first,second)) { selected=it }
+        } } }
+        compose.onNodeWithText("TEST FIXTURE SECOND").performClick()
+        org.junit.Assert.assertEquals(second.id,selected)
+    }
+
 }

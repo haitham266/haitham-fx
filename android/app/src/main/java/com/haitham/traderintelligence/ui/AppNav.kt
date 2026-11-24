@@ -1,6 +1,12 @@
 package com.haitham.traderintelligence.ui
 
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.ui.unit.dp
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
@@ -27,7 +33,7 @@ private val TABS = listOf(
 )
 
 @Composable
-fun AppNav(dark: Boolean, startOnSettings: Boolean, openSignalId: Long?, onSignalOpened: () -> Unit,
+fun ProviderWorkspace(dark: Boolean, startOnSettings: Boolean, openSignalId: Long?, onSignalOpened: () -> Unit,
            nav: NavHostController = rememberNavController()) {
     val entry by nav.currentBackStackEntryAsState()
     val current = entry?.destination?.route
@@ -68,6 +74,32 @@ fun AppNav(dark: Boolean, startOnSettings: Boolean, openSignalId: Long?, onSigna
             composable("settings") { SettingsScreen { nav.navigate("assets") } }
             composable("signal/{id}", arguments = listOf(navArgument("id") { type = NavType.LongType })) {
                 SignalDetailScreen(it.arguments?.getLong("id") ?: 0L) { nav.popBackStack() }
+            }
+        }
+    }
+}
+
+
+/** Provider selection is intentionally not persisted across cold launches. */
+@Composable
+fun AppNav(dark: Boolean, startOnSettings: Boolean, openSignalId: Long?, onSignalOpened: () -> Unit) {
+    var providerId by rememberSaveable { mutableStateOf<String?>(null) }
+    // Existing notification links belong to the original provider. Future notification
+    // formats must carry a provider ID before another provider can receive deep links.
+    LaunchedEffect(openSignalId) {
+        if(openSignalId != null) providerId = "haitham-target-trend"
+    }
+    val provider=SIGNAL_PROVIDERS.firstOrNull { it.id==providerId }
+    if(provider==null) SignalProvidersScreen(SIGNAL_PROVIDERS) { providerId=it }
+    else key(provider.id) {
+        androidx.activity.compose.BackHandler { providerId=null }
+        Column {
+            Row(Modifier.fillMaxWidth().padding(horizontal=12.dp),horizontalArrangement=Arrangement.SpaceBetween) {
+                TextButton(onClick={providerId=null}) { Text(tr("‹ مزودو الإشارات", "‹ Signal providers")) }
+                Text(provider.name,modifier=Modifier.padding(top=18.dp),style=MaterialTheme.typography.labelSmall)
+            }
+            androidx.compose.foundation.layout.Box(Modifier.weight(1f)) {
+                provider.workspace(dark,openSignalId,onSignalOpened)
             }
         }
     }
