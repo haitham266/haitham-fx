@@ -7,7 +7,8 @@ All routes except `/api/health` require the header `X-API-Key: <APP_API_TOKEN>`.
 |---|---|---|
 | GET | `/api/health` | server time, provider health, scheduler status |
 | GET | `/api/dashboard` | market status, today's counts, strongest signal, 30-day performance, biases |
-| GET | `/api/opportunities?symbol&direction&grade&timeframe&status&days` | signals sorted by score |
+| GET | `/api/strategies` | named signal strategies ("methods"): key, display name, enabled flag, params |
+| GET | `/api/opportunities?symbol&direction&grade&timeframe&status&days` | signals sorted by score; each includes `strategy` (issuing method) and `targets_hit` (per-target booleans for UI checkmarks) |
 | GET | `/api/opportunities/{id}` | full card + event log |
 | GET | `/api/history?symbol&days` | issued signals (excluding watch-only) |
 | GET | `/api/performance?days&symbol&asset_class` | stats in R and money after costs, by grade |

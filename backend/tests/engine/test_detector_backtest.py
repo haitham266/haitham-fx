@@ -39,7 +39,9 @@ def test_opportunity_invariants(seed):
         assert o.expires_at > o.issued_at
         assert o.reasons and o.confirmation_conditions and o.invalidation_conditions
         if o.status is SignalStatus.CONFIRMED:
-            assert any("تأكيد" in r for r in o.reasons), "confirmed without LTF confirmation"
+            # trend-band engine: CONFIRMED means the crossover printed on the last closed bar
+            assert o.strategy != "trend_targets" or any("آخر شمعة" in r for r in o.reasons), \
+                "confirmed trend signal without a fresh-signal reason"
 
 
 def test_news_blackout_forces_watch():

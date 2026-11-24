@@ -19,6 +19,7 @@ from typing import Any
 import numpy as np
 
 from . import indicators as ind
+from . import trend_targets as tt
 from .levels import Level, fibonacci, previous_range_levels, sr_levels
 from .liquidity import LiquidityPool, Sweep, detect_sweeps, liquidity_pools
 from .models import (Candles, Direction, Opportunity, ScoreBreakdown, SignalStatus, Timeframe,
@@ -31,6 +32,14 @@ from .zones import Zone, fair_value_gaps, order_blocks, tag_confluence
 HTF_WEIGHTS = {Timeframe.MN: 1, Timeframe.W1: 2, Timeframe.D1: 3, Timeframe.H4: 3,
                Timeframe.H1: 2, Timeframe.M30: 1, Timeframe.M15: 1}
 MIN_BARS = 60
+
+# Registered named strategies. A strategy is addable by registering a key here and a
+# generator in analyze_asset - no other rework. Keys are stable: they prefix setup_keys
+# and appear in API payloads; display names come from settings, never from this table.
+STRATEGY_REGISTRY: dict[str, str] = {
+    "trend_targets": "ATR-smoothed trend bands; entry on confirmed band crossover, opposite band stop, three fixed ATR-multiple targets",
+    "smc_zones": "market-structure zones (order blocks / fair value gaps) with liquidity targets",
+}
 
 
 @dataclass
@@ -45,6 +54,10 @@ class DetectorConfig:
     pending_distance_atr: float = 2.5
     news_before_min: int = 30
     news_after_min: int = 30
+    # pluggable named strategies ("methods"): which signal engines produce opportunities
+    strategies: tuple[str, ...] = ("trend_targets",)
+    trend_length: int = 10          # trend_targets: band SMA length
+    set_targets: int = 0            # trend_targets: target spacing offset
 
 
 @dataclass
@@ -214,20 +227,33 @@ def analyze_asset(symbol: str, data: dict[Timeframe, Candles], setup_tfs: list[T
         result.sweeps = detect_sweeps(c, a.structure.swings)
 
     seen: set[str] = set()
-    for tf in setup_tfs:
-        if tf not in usable:
-            continue
-        b, s, agree, total = _bias(analyses, tf)
-        directions = [b] if b else [Direction.BUY, Direction.SELL]
-        for d in directions:
-            opp = _build(symbol, tf, d, usable, analyses, agree if b else 0.0, total, news, now, cfg,
-                         data_source, aligned=b is not None, ctx=ctx, extras=result)
+    trend_results: dict[Timeframe, tt.TrendResult] = {}
+    if "trend_targets" in cfg.strategies:
+        ttc = tt.TrendTargetsConfig(trend_length=cfg.trend_length, set_targets=cfg.set_targets)
+        trend_results = {tf: tt.compute(c, ttc) for tf, c in usable.items()}
+        for tf in setup_tfs:
+            if tf not in usable:
+                continue
+            opp = _build_trend(symbol, tf, usable, analyses, trend_results, news, now, cfg,
+                               data_source, ctx=ctx, extras=result)
             if opp and opp.setup_key not in seen:
                 seen.add(opp.setup_key)
                 result.opportunities.append(opp)
-            if tf == first_setup:
-                zs = _zones(usable[tf], analyses[tf], d)
-                result.zones += zs[:3]
+    if "smc_zones" in cfg.strategies:
+        for tf in setup_tfs:
+            if tf not in usable:
+                continue
+            b, s, agree, total = _bias(analyses, tf)
+            directions = [b] if b else [Direction.BUY, Direction.SELL]
+            for d in directions:
+                opp = _build(symbol, tf, d, usable, analyses, agree if b else 0.0, total, news, now, cfg,
+                             data_source, aligned=b is not None, ctx=ctx, extras=result)
+                if opp and opp.setup_key not in seen:
+                    seen.add(opp.setup_key)
+                    result.opportunities.append(opp)
+                if tf == first_setup:
+                    zs = _zones(usable[tf], analyses[tf], d)
+                    result.zones += zs[:3]
     result.opportunities.sort(key=lambda o: o.score.total, reverse=True)
     return result
 
@@ -248,6 +274,191 @@ def _zones(c: Candles, a: TimeframeAnalysis, d: Direction) -> list[Zone]:
     near = zs[:4]
     near.sort(key=lambda z: (0 if (z.kind == "OB" and "FVG" in z.tags) else 1 if z.kind == "OB" else 2))
     return near + zs[4:]
+
+
+
+def _build_trend(symbol: str, tf: Timeframe, data: dict[Timeframe, Candles],
+                 analyses: dict[Timeframe, TimeframeAnalysis],
+                 trend: dict[Timeframe, tt.TrendResult], news: NewsAssessment, now: datetime,
+                 cfg: DetectorConfig, source: str, ctx: MarketContext | None = None,
+                 extras: AssetAnalysis | None = None) -> Opportunity | None:
+    """Opportunity from the trend-targets strategy: the latest band-crossover signal on
+    this timeframe, while it is still live (not stopped, targets not exhausted) and fresh."""
+    ctx = ctx or MarketContext()
+    c = data[tf]
+    a = analyses[tf]
+    res = trend.get(tf)
+    if res is None:
+        return None
+    sig = res.last_signal
+    if sig is None or not sig.live:
+        return None
+    if sig.age_bars > cfg.expiry_bars:
+        return None
+    d = sig.direction
+    sign = d.sign
+    entry, stop, targets = sig.entry, sig.stop, list(sig.targets)
+    risk = abs(entry - stop)
+    if risk <= 0:
+        return None
+    price = float(c.close[-1])
+    atr = a.atr if a.atr == a.atr and a.atr > 0 else sig.atr_value
+    rr = [round(abs(t - entry) / risk, 2) for t in targets]
+
+    score = ScoreBreakdown()
+    reasons: list[str] = []
+    dir_ar = "شراء" if d is Direction.BUY else "بيع"
+    trend_ar = "صاعد" if d is Direction.BUY else "هابط"
+    reasons.append(f"إشارة {dir_ar} من محرك الاتجاه على {tf.value}: إغلاق مؤكد "
+                   f"{'فوق' if d is Direction.BUY else 'تحت'} نطاق الاتجاه عند {entry:g}")
+    ordinals = ["الأول", "الثاني", "الثالث"]
+    for k, hit in enumerate(sig.targets_hit):
+        if hit:
+            reasons.append(f"الهدف {ordinals[k]} تحقق ✔")
+
+    # 1. MTF alignment (25): higher timeframes voting with the trade; each TF votes with
+    #    its own trend-band direction when defined, else its market-structure trend.
+    total = agree = oppose = 0.0
+    agreeing: list[str] = []
+    for t, x in analyses.items():
+        if t.minutes <= tf.minutes:
+            continue
+        w = HTF_WEIGHTS.get(t, 1)
+        total += w
+        tr = trend.get(t)
+        tf_trend = (Trend.UP if tr.trend else Trend.DOWN) if tr and tr.trend is not None else x.trend
+        if tf_trend.agrees(d):
+            agree += w
+            agreeing.append(t.value)
+        elif tf_trend.agrees(d.opposite):
+            oppose += w
+    if total > 0:
+        score.mtf_alignment = max(0.0, (agree - 0.5 * oppose) / total) * 25
+        if agreeing:
+            reasons.append(f"الاتجاه {trend_ar} على الأطر الأعلى: {', '.join(agreeing)}")
+        if oppose > 0:
+            score.notes.append("بعض الأطر الأعلى عكس اتجاه الإشارة")
+
+    # 2. Structure (20)
+    if a.trend.agrees(d):
+        score.structure += 8
+        reasons.append(f"هيكل {tf.value} {trend_ar}")
+    lb = a.structure.last_break
+    if lb and lb.direction is d:
+        score.structure += 6 if lb.kind == "BOS" else 4
+        reasons.append(f"آخر كسر هيكلي {lb.kind} باتجاه الصفقة عند {lb.level:g}")
+    if sig.age_bars == 0:
+        score.structure += 6
+        reasons.append("الإشارة صادرة على آخر شمعة مغلقة")
+    score.structure = min(score.structure, 20)
+
+    # 3. Liquidity & location (20)
+    score.liquidity_zones += 6
+    sweeps = [sw for sw in detect_sweeps(c, a.structure.swings) if sw.implies is d]
+    if sweeps:
+        score.liquidity_zones += 4
+        reasons.append(f"سحب سيولة {sweeps[-1].side} عند {sweeps[-1].level:g}")
+    pd_ = a.premium_discount
+    if pd_ is not None and ((d is Direction.BUY and pd_ < 0.5) or (d is Direction.SELL and pd_ > 0.5)):
+        score.liquidity_zones += 3
+        reasons.append("السعر في منطقة " + ("خصم Discount" if d is Direction.BUY else "علاوة Premium"))
+    asian = extras.asian if extras else None
+    if asian and asian.implies() is d:
+        score.liquidity_zones += 3
+        reasons.append(f"سحب سيولة {'قاع' if d is Direction.BUY else 'قمة'} الجلسة الآسيوية ثم العودة للنطاق")
+    rn = near_round(entry, atr)
+    if rn is not None:
+        score.liquidity_zones += 2
+        reasons.append(f"الدخول قرب مستوى نفسي {rn:g}")
+    score.liquidity_zones = min(score.liquidity_zones, 20)
+
+    # 4. Indicators (15) — supportive only
+    stack_ok = all(x == x for x in (a.ema20, a.ema50, a.ema200))
+    if stack_ok:
+        if d is Direction.BUY:
+            pts = (a.ema20 > a.ema50) + (a.ema50 > a.ema200) + (price > a.ema200)
+        else:
+            pts = (a.ema20 < a.ema50) + (a.ema50 < a.ema200) + (price < a.ema200)
+        score.indicators += pts * 5 / 3
+        if pts == 3:
+            reasons.append("ترتيب EMA 20/50/200 داعم")
+    if a.rsi == a.rsi:
+        if (d is Direction.BUY and a.rsi < 70) or (d is Direction.SELL and a.rsi > 30):
+            score.indicators += 5
+        else:
+            score.notes.append(f"RSI متطرف ({a.rsi:.0f})")
+    if a.macd_hist == a.macd_hist and a.macd_hist_prev == a.macd_hist_prev:
+        if (a.macd_hist - a.macd_hist_prev) * sign > 0 or a.macd_hist * sign > 0:
+            score.indicators += 5
+    score.indicators = min(score.indicators, 15)
+
+    # 5. Fundamentals (10): news risk, plus dollar & macro alignment when available
+    score.notes += news.notes
+    macro_dir, macro_notes = ctx.macro_bias(symbol)
+    if ctx.dollar is None and macro_dir is None:
+        score.fundamentals = news.score
+    else:
+        f = news.score * 0.5
+        if ctx.dollar is not None:
+            if ctx.dollar.against(symbol, d):
+                score.notes.append(f"الدولار (DXY) {'صاعد' if ctx.dollar.trend == 'UP' else 'هابط'} عكس الصفقة")
+            else:
+                f += 3
+                if ctx.dollar.trend != "FLAT":
+                    reasons.append(f"مؤشر الدولار {'صاعد' if ctx.dollar.trend == 'UP' else 'هابط'} يدعم الاتجاه")
+        else:
+            f += 1.5
+        if macro_dir is d:
+            f += 2
+            reasons += macro_notes[:1]
+        elif macro_dir is None:
+            f += 1
+        else:
+            score.notes += macro_notes[:1]
+        score.fundamentals = 0.0 if news.blackout else min(f, 10)
+
+    # 6. Risk/Reward (10)
+    rr2 = rr[1] if len(rr) > 1 else rr[0]
+    score.risk_reward = 10 if rr2 >= 3 else 7 if rr2 >= 2 else 4 if rr2 >= 1.5 else 0
+
+    # Status: the band crossover IS the confirmation. Fresh signal -> CONFIRMED, still-live
+    # older signal -> PENDING. News blackout keeps the app's safety rule: watch only.
+    warnings: list[str] = []
+    status = SignalStatus.CONFIRMED if sig.age_bars == 0 else SignalStatus.PENDING
+    if news.blackout:
+        status = SignalStatus.WATCH
+        warnings.append("فترة حظر أخبار: لا تُفتح صفقات جديدة")
+    if extras is not None:
+        if extras.kill_zone:
+            reasons.append("التوقيت داخل " + ("Kill Zone لندن" if extras.kill_zone == "LONDON_KZ" else "Kill Zone نيويورك"))
+        elif extras.session in ("ASIA", "OFF_HOURS") and tf.minutes <= 60:
+            warnings.append("خارج جلستي لندن ونيويورك: سيولة أقل وحركات كاذبة أكثر")
+
+    zone = (min(entry, stop), max(entry, stop))
+    key = f"{symbol}:{tf.value}:{d.value}:trend_targets:{sig.time}"
+    t = cfg.set_targets
+    confirm_txt = [
+        "الإشارة مؤكدة على إغلاق الشمعة (لا إعادة رسم)",
+        f"الدخول عند سعر إغلاق شمعة الإشارة {entry:g}",
+    ]
+    invalid_txt = [
+        f"إغلاق {tf.value} {'تحت' if d is Direction.BUY else 'فوق'} الوقف {stop:g} قبل الدخول",
+        f"وصول السعر إلى الهدف الأول {targets[0]:g} قبل الدخول",
+        "ظهور إشارة معاكسة من محرك الاتجاه",
+        f"انتهاء الصلاحية بعد {cfg.expiry_bars} شمعة {tf.value}",
+    ]
+    return Opportunity(
+        symbol=symbol, direction=d, timeframe=tf, status=status, market_price=price,
+        entry=float(entry), stop_loss=float(stop), take_profits=[float(x) for x in targets],
+        tp_sources=[f"إغلاق الإشارة {'+' if d is Direction.BUY else '-'} ATR × {m}"
+                    for m in (5 + t, 10 + 2 * t, 15 + 3 * t)],
+        risk_reward=rr, score=score, reasons=reasons,
+        confirmation_conditions=confirm_txt, invalidation_conditions=invalid_txt,
+        issued_at=now, expires_at=now + timedelta(minutes=tf.minutes * cfg.expiry_bars),
+        zone=zone, setup_key=key, data_as_of=c.last_time() or now,
+        data_source=source, warnings=warnings,
+        strategy="trend_targets", targets_hit=list(sig.targets_hit),
+    )
 
 
 def _build(symbol, tf, d: Direction, data, analyses, agree_w, total_w, news: NewsAssessment,

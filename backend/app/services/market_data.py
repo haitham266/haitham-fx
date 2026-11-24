@@ -17,7 +17,10 @@ from ..providers.symbols import CONVERSION_PAIRS
 log = logging.getLogger(__name__)
 
 BARS = {Timeframe.MN: 120, Timeframe.W1: 260}
-DEFAULT_BARS = 400
+# 1000 bars: the trend-band engine's ATR is recursive (Wilder), so band values depend on
+# seed depth. scripts/fidelity_check.py shows recent signals match full-history behavior
+# 100% from a 1000-bar window; 500 bars was not enough in choppy regimes.
+DEFAULT_BARS = 1000
 
 
 class DataUnavailable(Exception):

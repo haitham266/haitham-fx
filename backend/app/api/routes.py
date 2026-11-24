@@ -49,6 +49,11 @@ def signal_out(s: dict) -> dict:
         "data_as_of": p.get("data_as_of"), "data_source": s["data_source"],
         "filled_at": s["filled_at"], "closed_at": s["closed_at"], "result_r": s["result_r"],
         "result_money": s["result_money"], "tps_hit": s["tps_hit"],
+        # which named strategy ("method") issued this signal + per-target hit flags so the
+        # app can draw a checkmark on each achieved target
+        "strategy": p.get("strategy", "smc_zones"),
+        "targets_hit": ((s.get("track_state") or {}).get("hits")
+                        or p.get("targets_hit") or []),
     }
 
 
@@ -87,6 +92,20 @@ def dashboard(st=Depends(state)):
         "biases": [{"symbol": a["symbol"], "bias": a["payload"].get("bias"),
                     "stale": a["payload"].get("data_meta", {}).get("stale_timeframes", [])} for a in analyses],
     }
+
+
+# ------------------------------------------------------------------ strategies (methods)
+@router.get("/strategies", dependencies=[Depends(auth)])
+def strategies(st=Depends(state)):
+    """Named signal strategies the app shows as separate method pages/tabs."""
+    from ..engine.detector import STRATEGY_REGISTRY
+    cfg = repo.get_settings(st.db)["strategy"]
+    enabled = list(cfg["enabled"])
+    names = cfg.get("display_names", {})
+    return {"methods": [{"key": key, "name": names.get(key, key), "enabled": key in enabled,
+                         "description": desc,
+                         "params": cfg.get(key, {})}
+                        for key, desc in STRATEGY_REGISTRY.items()]}
 
 
 # ------------------------------------------------------------------ opportunities

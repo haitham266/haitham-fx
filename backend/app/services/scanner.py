@@ -30,10 +30,14 @@ class ScanSummary:
 
 
 def _cfg(settings: dict) -> DetectorConfig:
-    sc, nw = settings["scan"], settings["news"]
+    sc, nw, st = settings["scan"], settings["news"], settings["strategy"]
+    tt_params = st.get("trend_targets", {})
     return DetectorConfig(min_rr_tp2=sc["min_rr_tp2"], min_score_actionable=sc["min_score_actionable"],
                           expiry_bars=sc["expiry_bars"], news_before_min=nw["blackout_before_min"],
-                          news_after_min=nw["blackout_after_min"])
+                          news_after_min=nw["blackout_after_min"],
+                          strategies=tuple(st["enabled"]),
+                          trend_length=tt_params.get("trend_length", 10),
+                          set_targets=tt_params.get("set_targets", 0))
 
 
 def _tfs(values: list[str]) -> list[Timeframe]:

@@ -96,7 +96,7 @@ class BacktestConfig:
     setup_tf: Timeframe = Timeframe.H1
     higher_tfs: tuple[Timeframe, ...] = (Timeframe.H4, Timeframe.D1)
     min_score: float = 60.0
-    warmup: int = 250
+    warmup: int = 450   # the trend-band engine needs ~400 bars before bands are defined
     step: int = 1
     costs: Costs = field(default_factory=Costs)
     plan: ManagementPlan = field(default_factory=ManagementPlan)
@@ -148,7 +148,9 @@ def run(symbol: str, base: Candles, cfg: BacktestConfig,
     if n:
         last_t = int(base.time[-1].astype("int64"))
         for st, tr in open_states:
+            have = len(st.events)
             close_at_market(st, float(base.close[-1]), last_t, cfg.costs)
+            tr.events += [e.kind for e in st.events[have:]]
             tr.status, tr.r = st.status.value, round(st.realized_r, 4)
             done.append(tr)
     filled = [tr.r for tr in done if "FILLED" in tr.events]

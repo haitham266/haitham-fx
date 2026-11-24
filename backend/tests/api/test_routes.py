@@ -47,6 +47,16 @@ def test_assets_crud(client):
     assert client.delete("/api/assets/EURCHF").status_code == 404
 
 
+def test_strategies_listed(client):
+    r = client.get("/api/strategies")
+    assert r.status_code == 200
+    methods = {m["key"]: m for m in r.json()["methods"]}
+    assert "trend_targets" in methods and methods["trend_targets"]["enabled"]
+    assert methods["trend_targets"]["name"] == "Haitham Target Trend"
+    assert methods["trend_targets"]["params"] == {"trend_length": 10, "set_targets": 0}
+    assert "smc_zones" in methods and not methods["smc_zones"]["enabled"]
+
+
 def test_settings_patch(client):
     r = client.patch("/api/settings", json={"risk": {"risk_per_trade": 100}})
     assert r.json()["risk"]["risk_per_trade"] == 100

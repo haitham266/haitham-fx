@@ -216,6 +216,8 @@ class Opportunity:
     data_source: str = ""
     warnings: list[str] = field(default_factory=list)
     ai_review: dict | None = None
+    strategy: str = "smc_zones"          # which named strategy produced this signal
+    targets_hit: list[bool] = field(default_factory=list)   # per-target hit flags at issue
 
     @property
     def grade(self) -> Grade:
@@ -250,4 +252,6 @@ class Opportunity:
             "data_source": self.data_source,
             "warnings": self.warnings,
             "ai_review": self.ai_review,
+            "strategy": self.strategy,
+            "targets_hit": list(self.targets_hit),
         }
