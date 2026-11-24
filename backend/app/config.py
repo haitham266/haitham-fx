@@ -58,11 +58,12 @@ class Settings:
     # optional Firebase Cloud Messaging (push). Without it, the app polls /api/notifications.
     fcm_service_account_file: str | None = field(default_factory=lambda: _get("FCM_SERVICE_ACCOUNT_FILE"))
 
-    # email+password accounts. ADMIN_EMAILS: comma-separated emails that become role=admin on
-    # register. If the users table is empty and no admin emails are configured, the first
-    # registered user becomes admin (a warning is logged - set ADMIN_EMAILS for deployments).
-    admin_emails: list[str] = field(default_factory=lambda: [
-        e.strip().lower() for e in (_get("ADMIN_EMAILS", "") or "").split(",") if e.strip()])
+    # email+password accounts. Self-registration always yields role=user. Admin is granted
+    # either offline on a server with shell access (`python -m app.cli make-admin <email>`)
+    # or once at launch via POST /api/auth/bootstrap-admin when ADMIN_BOOTSTRAP_TOKEN is set.
+    # Unset ADMIN_BOOTSTRAP_TOKEN right after bootstrapping - while set, anyone holding it
+    # can promote their own account.
+    admin_bootstrap_token: str | None = field(default_factory=lambda: _get("ADMIN_BOOTSTRAP_TOKEN"))
     auth_token_ttl_days: int = field(default_factory=lambda: _int("AUTH_TOKEN_TTL_DAYS", 30))
 
     scan_interval_min: int = field(default_factory=lambda: _int("SCAN_INTERVAL_MIN", 15))

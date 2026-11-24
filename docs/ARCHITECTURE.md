@@ -51,5 +51,6 @@ Clean layering: `ui` (Compose screens + ViewModels) → `domain` (`TraderReposit
 
 ## Security
 - Broker keys exist only in the server's `.env` (git-ignored). The app stores only the server URL and the app token.
-- All API routes except `/api/health` require `X-API-Key`.
+- Accounts are email+password (scrypt hashes, bearer session tokens; only token hashes are stored). Two credentials authenticate requests: a session bearer token, or the legacy shared `X-API-Key` (treated as admin). All API routes except `/api/health` and `/api/app/version` require one of them.
+- Self-registration is open and **always** yields `role=user`. The admin role is granted only by a server operator, two ways: the offline CLI `cd backend && python -m app.cli make-admin user@example.com` (see `app/cli.py`, for hosts with shell access), and a one-time launch bootstrap `POST /api/auth/bootstrap-admin` gated by the `ADMIN_BOOTSTRAP_TOKEN` env var (for hosts without shell access, e.g. Render; unset the var right after bootstrap). Registration itself can never elevate — nobody can claim admin by registering an address first, and the bootstrap route only ever promotes the authenticated caller. A promotion applies immediately, including to already-issued session tokens.
 - No trading endpoint exists in the backend or the app. Future execution must be a separate, explicitly approved feature with per-order manual confirmation.

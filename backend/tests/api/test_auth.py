@@ -10,17 +10,20 @@ from app.db.database import Database  # noqa: E402
 from app.main import create_app  # noqa: E402
 from app.state import AppState  # noqa: E402
 
-ADMIN_EMAIL = "boss@example.com"
+OWNER_EMAIL = "boss@example.com"
 RELEASE = {"version_code": 12, "version_name": "1.2.0",
            "apk_url": "https://example.com/apk/app-1.2.0.apk",
            "sha256": "a" * 64, "min_supported_code": 10}
 
 
-def make_client(admin_emails=(ADMIN_EMAIL,)):
+BOOTSTRAP_TOKEN = "launch-secret-123"
+
+
+def make_client(bootstrap_token=None):
     cfg = Settings()
     cfg.app_api_token = "test-token"
     cfg.enable_scheduler = False
-    cfg.admin_emails = [e.lower() for e in admin_emails]
+    cfg.admin_bootstrap_token = bootstrap_token
     st = AppState(cfg, db=Database(":memory:"), providers=[])
     return TestClient(create_app(cfg, st))
 
@@ -112,21 +115,15 @@ def test_user_settings_are_sanitized(client):
     assert "strategy" not in r.json() and "scan" not in r.json()
 
 
-def test_admin_email_grants_admin_role(client):
-    h = bearer(register(client, ADMIN_EMAIL))
-    r = client.get("/api/auth/me", headers=h)
-    assert r.json()["role"] == "admin"
-    assert client.patch("/api/settings", json={"risk": {"capital": 9000}}, headers=h).status_code == 200
-    assert "strategy" in client.get("/api/settings", headers=h).json()
-    assert client.put("/api/app/version", json=RELEASE, headers=h).status_code == 200
-
-
-def test_first_user_becomes_admin_when_no_admin_emails_configured():
-    with make_client(admin_emails=()) as c:
-        h1 = bearer(register(c, "first@example.com"))
-        assert c.get("/api/auth/me", headers=h1).json()["role"] == "admin"
-        h2 = bearer(register(c, "second@example.com"))
-        assert c.get("/api/auth/me", headers=h2).json()["role"] == "user"
+def test_registering_any_email_never_grants_admin(client):
+    # security: whoever registers an address first must NOT become admin, even on a
+    # fresh install (first user) and even for the server owner's own address
+    h1 = bearer(register(client, OWNER_EMAIL))
+    assert client.get("/api/auth/me", headers=h1).json()["role"] == "user"
+    assert client.patch("/api/settings", json={"risk": {"capital": 9000}}, headers=h1).status_code == 403
+    assert client.put("/api/app/version", json=RELEASE, headers=h1).status_code == 403
+    h2 = bearer(register(client, "second@example.com"))
+    assert client.get("/api/auth/me", headers=h2).json()["role"] == "user"
 
 
 def test_legacy_api_key_is_admin(client):
@@ -134,6 +131,57 @@ def test_legacy_api_key_is_admin(client):
     assert client.patch("/api/settings", json={"risk": {"capital": 5000}}, headers=h).status_code == 200
     assert "strategy" in client.get("/api/settings", headers=h).json()
     assert client.put("/api/app/version", json=RELEASE, headers=h).status_code == 200
+
+
+# ------------------------------------------------------------------ admin bootstrap
+def test_bootstrap_admin_promotes_caller():
+    with make_client(bootstrap_token=BOOTSTRAP_TOKEN) as c:
+        h = bearer(register(c))
+        assert c.get("/api/auth/me", headers=h).json()["role"] == "user"
+        r = c.post("/api/auth/bootstrap-admin", json={"bootstrap_token": BOOTSTRAP_TOKEN}, headers=h)
+        assert r.status_code == 200 and r.json()["user"]["role"] == "admin"
+        assert c.get("/api/auth/me", headers=h).json()["role"] == "admin"
+        assert c.put("/api/app/version", json=RELEASE, headers=h).status_code == 200
+        # idempotent while the env var is still set
+        r = c.post("/api/auth/bootstrap-admin", json={"bootstrap_token": BOOTSTRAP_TOKEN}, headers=h)
+        assert r.status_code == 200 and r.json()["user"]["role"] == "admin"
+
+
+def test_bootstrap_admin_rejects_wrong_token():
+    with make_client(bootstrap_token=BOOTSTRAP_TOKEN) as c:
+        h = bearer(register(c))
+        r = c.post("/api/auth/bootstrap-admin", json={"bootstrap_token": "nope"}, headers=h)
+        assert r.status_code == 403
+        assert c.get("/api/auth/me", headers=h).json()["role"] == "user"
+
+
+def test_bootstrap_admin_disabled_without_env(client):
+    h = bearer(register(client))
+    r = client.post("/api/auth/bootstrap-admin", json={"bootstrap_token": "anything"}, headers=h)
+    assert r.status_code == 404
+    assert client.get("/api/auth/me", headers=h).json()["role"] == "user"
+
+
+def test_bootstrap_admin_requires_auth():
+    with make_client(bootstrap_token=BOOTSTRAP_TOKEN) as c:
+        r = c.post("/api/auth/bootstrap-admin", json={"bootstrap_token": BOOTSTRAP_TOKEN})
+        assert r.status_code == 401
+
+
+def test_bootstrap_admin_only_promotes_the_caller():
+    with make_client(bootstrap_token=BOOTSTRAP_TOKEN) as c:
+        h1 = bearer(register(c, "first@example.com"))
+        h2 = bearer(register(c, "second@example.com"))
+        c.post("/api/auth/bootstrap-admin", json={"bootstrap_token": BOOTSTRAP_TOKEN}, headers=h1)
+        assert c.get("/api/auth/me", headers=h1).json()["role"] == "admin"
+        assert c.get("/api/auth/me", headers=h2).json()["role"] == "user"
+
+
+def test_bootstrap_admin_legacy_api_key_already_admin():
+    with make_client(bootstrap_token=BOOTSTRAP_TOKEN) as c:
+        r = c.post("/api/auth/bootstrap-admin", json={"bootstrap_token": BOOTSTRAP_TOKEN},
+                   headers={"X-API-Key": "test-token"})
+        assert r.status_code == 200 and r.json()["role"] == "admin"
 
 
 # ------------------------------------------------------------------ app version

@@ -1,7 +1,30 @@
 # REST API
 
 Interactive OpenAPI documentation is served by the backend at `http://<server>:8000/docs`.
-All routes except `/api/health` require the header `X-API-Key: <APP_API_TOKEN>`.
+Every route except `/api/health` and `/api/app/version` requires either a session bearer
+token (from `/api/auth/register` or `/api/auth/login`) or the legacy shared header
+`X-API-Key: <APP_API_TOKEN>` (treated as admin).
+
+## Accounts
+
+| Method | Path | Purpose |
+|---|---|---|
+| POST | `/api/auth/register` | create an account; always returns `role=user` — registration never grants admin |
+| POST | `/api/auth/login` | exchange email+password for a bearer session token |
+| GET | `/api/auth/me` | current identity (`id`, `email`, `role`, `created_at`) |
+| POST | `/api/auth/logout` | revoke the current bearer token |
+| POST | `/api/auth/bootstrap-admin` | one-time launch bootstrap: `{"bootstrap_token": "..."}` promotes the calling user to admin when it matches the server env `ADMIN_BOOTSTRAP_TOKEN`; 403 on mismatch, 404 when the env is unset (disabled). Only ever promotes the caller |
+| GET | `/api/app/version` | public: latest Android release metadata (for in-app update checks) |
+| PUT | `/api/app/version` | admin only: publish Android release metadata |
+
+**Admin role.** Registration never elevates; admin is granted two ways, both operator-only:
+1. hosts with shell access: `cd backend && python -m app.cli make-admin user@example.com`
+   (the email must already be registered);
+2. hosts without shell access (e.g. Render): set `ADMIN_BOOTSTRAP_TOKEN` in the env, call
+   `POST /api/auth/bootstrap-admin` from the registered account, then **unset the env var
+   and redeploy** — while set, anyone holding the token can promote their own account.
+
+## Market data & signals
 
 | Method | Path | Purpose |
 |---|---|---|

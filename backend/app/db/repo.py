@@ -68,9 +68,6 @@ def risk_settings(db: Database) -> RiskSettings:
 
 
 # ---------------------------------------------------------------- users & auth tokens
-def count_users(db: Database) -> int:
-    return db.one("SELECT COUNT(*) AS n FROM users")["n"]
-
 
 def create_user(db: Database, email: str, password_hash: str, role: str = "user") -> dict[str, Any]:
     cur = db.run("INSERT INTO users(email, password_hash, role, created_at) VALUES (?,?,?,?)",
@@ -84,6 +81,12 @@ def get_user_by_email(db: Database, email: str) -> dict[str, Any] | None:
 
 def get_user_by_id(db: Database, user_id: int) -> dict[str, Any] | None:
     return row_to_dict(db.one("SELECT * FROM users WHERE id=?", (user_id,)))
+
+
+def set_user_role(db: Database, user_id: int, role: str) -> dict[str, Any]:
+    """Change a user's role (used by the offline admin CLI, never by the API)."""
+    db.run("UPDATE users SET role=? WHERE id=?", (role, user_id))
+    return get_user_by_id(db, user_id)
 
 
 def insert_token(db: Database, token_hash: str, user_id: int, expires_at) -> None:
