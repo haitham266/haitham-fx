@@ -1,0 +1,58 @@
+{
+  "schema_version": 1,
+  "strategy": "haitham_iron_stops",
+  "source_kind": "owner_channel_seed",
+  "source_label": "EA/Telegram (entered from owner's channel)",
+  "channel_id": -1004308149617,
+  "channel_url": "https://t.me/goldhotzone",
+  "notify": false,
+  "owner_reviewed": true,
+  "source_timezone": null,
+  "trades": [
+    {
+      "recommendation_number": "1",
+      "symbol": "XAUUSD",
+      "direction": "SELL",
+      "entry": 3591.56,
+      "stop_loss": 3695.05,
+      "take_profits": [
+        3539.81
+      ],
+      "posted_open_local": "2026-11-23T05:00:00",
+      "source_message_id": null,
+      "status": "OPEN",
+      "owner_status_confirmed": true,
+      "reported_close": null,
+      "evidence_note": "Owner reported first trade still running via voice relayed by parent. Latest channel screenshot shows entry and subsequent daily report, no visible closure; absence is not independent proof of open status. Original authenticated voice record not yet available in history read.",
+      "status_provenance": "owner_reported_via_parent_2026-11-24T17:16+03:00"
+    },
+    {
+      "recommendation_number": "2",
+      "symbol": "XAUUSD",
+      "direction": "SELL",
+      "entry": 3633.13,
+      "stop_loss": 3711.22,
+      "take_profits": [
+        3613.64
+      ],
+      "posted_open_local": "2026-11-24T06:00:00",
+      "source_message_id": null,
+      "status": "CLOSED",
+      "owner_status_confirmed": true,
+      "reported_close": {
+        "posted_close_local": "2026-11-24T10:26:00",
+        "reported_outcome": "profit",
+        "reported_points": 194.9,
+        "reported_money": 19.49,
+        "reported_currency_symbol": "$",
+        "currency_code": null,
+        "exit_price": null,
+        "target_hit": null,
+        "evidence_note": "Screenshot close caption explicitly reports recommendation 2 closed in profit. Exit price, target-hit and ISO currency remain unverified."
+      },
+      "evidence_note": "Entry and later matching recommendation 2 profit-close caption visible in owner-provided screenshot. No longer treated as open.",
+      "status_provenance": "visible_channel_close_caption"
+    }
+  ],
+  "owner_review_evidence": "WhatsApp voice wamid.HBgMOTY3Nzc1MTMwMDA1FQIAEhggQUM1OThCMjA2ODUxRjk4NzYxMDA0MkMwNTNFMzE5ODQA, 2026-11-24T17:17:36+03:00, authorized source-labelled review build and seed; first OPEN corrected by owner voice at17:16."
+}

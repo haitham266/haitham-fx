@@ -39,6 +39,8 @@ DEFAULT_SETTINGS: dict[str, Any] = {
 def get_settings(db: Database) -> dict[str, Any]:
     out = json.loads(json.dumps(DEFAULT_SETTINGS))
     for r in db.q("SELECT key, value FROM settings"):
+        if r["key"].startswith("_runtime_"):
+            continue
         val = json.loads(r["value"])
         if isinstance(val, dict) and isinstance(out.get(r["key"]), dict):
             out[r["key"]].update(val)

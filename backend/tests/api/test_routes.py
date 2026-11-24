@@ -139,3 +139,12 @@ def test_current_setups_separate_from_recommendations(client):
     assert repo.list_signals(db)==[]
     assert client.get('/api/notifications').json()==[]
     assert client.get('/api/current-setups',headers={'X-API-Key':'wrong'}).status_code==401
+
+
+def test_channel_routes_authenticated_and_empty(client):
+    path='/api/strategy-providers/haitham_iron_stops/'
+    assert client.get(path+'current',headers={'X-API-Key':'wrong'}).status_code==401
+    assert client.get(path+'history',headers={'X-API-Key':'wrong'}).status_code==401
+    body=client.get(path+'current').json()
+    assert body['state']=='data_unavailable' and body['signal'] is None
+    assert client.get(path+'history').json()['trades']==[]

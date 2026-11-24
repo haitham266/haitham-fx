@@ -463,3 +463,17 @@ class DeviceIn(BaseModel):
 def register_device(body: DeviceIn, st=Depends(state)):
     repo.add_device(st.db, body.token, body.platform)
     return {"ok": True}
+
+
+@router.get("/strategy-providers/haitham_iron_stops/current", dependencies=[Depends(auth)])
+def iron_stops_channel_current(st=Depends(state)):
+    from ..services.iron_stops_channel import current
+    return current(st.db) or {"provider_id":"haitham_iron_stops","symbol":"XAUUSD",
+        "strategy_timeframe":"M15_M30","state":"data_unavailable","signal":None,
+        "scheduled_at":None,"window_ends_at":None,"next_scheduled_at":None}
+
+
+@router.get("/strategy-providers/haitham_iron_stops/history", dependencies=[Depends(auth)])
+def iron_stops_channel_history(st=Depends(state)):
+    from ..services.iron_stops_channel import history
+    return history(st.db)
