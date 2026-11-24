@@ -49,11 +49,11 @@ fun IronStopsScreen() {
     val vm=appViewModel(key=IRON_STOPS_ID) { IronStopsVm(it.repository) }
     val current by vm.current.collectAsState()
     val history by vm.history.collectAsState()
-    IronStopsContent(current, history) { vm.load(); vm.loadHistory() }
+    IronStopsContent(current, history, showChart=true) { vm.load(); vm.loadHistory() }
 }
 
 @Composable
-fun IronStopsContent(result: Result<IronStopsCurrent>?, history: Result<IronStopsHistory>? = null, retry: () -> Unit) {
+fun IronStopsContent(result: Result<IronStopsCurrent>?, history: Result<IronStopsHistory>? = null, showChart: Boolean = false, retry: () -> Unit) {
     val tc=LocalTrade.current
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp),verticalArrangement=Arrangement.spacedBy(14.dp)) {
         Text("Haitham Iron Stops",style=MaterialTheme.typography.headlineSmall,fontWeight=FontWeight.Bold)
@@ -73,7 +73,11 @@ fun IronStopsContent(result: Result<IronStopsCurrent>?, history: Result<IronStop
                 val current=result.getOrThrow()
                 val signal=validIronTrade(current)
                 val invalid=current.provider_id!=IRON_STOPS_ID || (current.state=="signal_emitted" && signal==null)
-                if(signal!=null) IronTradeCard(signal)
+                if(signal!=null) {
+                    IronTradeCard(signal)
+                    if(showChart) ClosedCandleTradeChart(Signal(0,"XAUUSD",signal.direction,signal.timeframe,"WATCH","",0.0,signal.entry,signal.entry,signal.stop_loss,
+                        take_profits=signal.take_profits,issued_at=signal.issued_at ?: "",expires_at="",strategy=IRON_STOPS_ID))
+                }
                 else {
                     val state=if(invalid) "rejected_invalid_levels" else current.state
                     val title=when(state) {

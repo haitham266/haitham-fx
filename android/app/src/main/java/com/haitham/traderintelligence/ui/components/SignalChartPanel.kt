@@ -60,7 +60,6 @@ fun SignalSnapshotCanvas(signal: Signal, chart: SignalChartSnapshot, previewMid:
     val displayLevels=levels + listOfNotNull(previewMid?.let { ChartLine(it,"MID",tc.warn,true) })
     Canvas(Modifier.fillMaxWidth().height(470.dp).background(Color(0xFF090F18))) {
         val bars = chart.candles
-        if (bars.isEmpty()) return@Canvas
         val top = 15.dp.toPx(); val bottom = size.height - 27.dp.toPx()
         val right = size.width - 104.dp.toPx(); val left = 8.dp.toPx()
         val prices = bars.flatMap { listOfNotNull(it.l, it.h, it.band) } + displayLevels.map { it.price }
@@ -76,7 +75,7 @@ fun SignalSnapshotCanvas(signal: Signal, chart: SignalChartSnapshot, previewMid:
             drawLine(Color(0xFF1A2635), Offset(left,yy), Offset(size.width,yy), 1f)
         }
         val signalIndex=bars.indexOfFirst { it.t==chart.signal_time }
-        val zoneStart=if(signalIndex>=0) x(signalIndex) else x((bars.size*.6f).toInt())
+        val zoneStart=if(signalIndex>=0) x(signalIndex) else if(bars.isNotEmpty()) x((bars.size*.6f).toInt()) else left
         fun zone(a: Double,b: Double,color: Color) {
             val yy=minOf(y(a),y(b));val hh=abs(y(a)-y(b))
             drawRect(color.copy(alpha=.10f),Offset(zoneStart,yy),Size((right-zoneStart).coerceAtLeast(0f),hh))
@@ -125,7 +124,7 @@ fun SignalSnapshotCanvas(signal: Signal, chart: SignalChartSnapshot, previewMid:
             val text=when(l.label) { "ENTRY" -> "E";"SL" -> "SL";"MID" -> "";else -> l.label }
             label((if(text.isEmpty()) "" else text+"  ")+String.format(java.util.Locale.US,"%.2f",l.price),bx+4.dp.toPx(),ly+4.dp.toPx(),Color(0xFF07121B))
         }
-        listOf(0,bars.lastIndex/2,bars.lastIndex).forEach { i ->
+        if(bars.isNotEmpty()) listOf(0,bars.lastIndex/2,bars.lastIndex).forEach { i ->
             label(DateTimeFormatter.ofPattern("HH:mm").withZone(ZoneOffset.UTC).format(Instant.ofEpochSecond(bars[i].t)),x(i).coerceAtMost(right-30.dp.toPx()),size.height-7.dp.toPx(),tc.muted)
         }
     }

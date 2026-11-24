@@ -79,7 +79,7 @@ private fun Detail(s: Signal, vm: SignalDetailVm) {
 
     SignalCard(s) {}
     Spacer(Modifier.height(16.dp))
-    SignalChartPanel(s, chart) { vm.load() }
+    ClosedCandleTradeChart(s)
     Spacer(Modifier.height(16.dp))
     Text(tr("الأسعار من شمعة الإشارة. لا ينفذ التطبيق أي أوامر تداول.", "Prices are from the signal candle. This app does not place trades."), color = tc.muted, style = MaterialTheme.typography.bodySmall)
     TextButton(onClick = { vm.load() }) { Text(tr("تحديث حالة الأهداف", "Refresh target status")) }

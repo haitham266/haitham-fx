@@ -139,7 +139,7 @@ class UiRenderTest {
         compose.setContent { CompositionLocalProvider(LocalArabic provides true, LocalLayoutDirection provides LayoutDirection.Rtl) {
             TraderTheme(true) { Surface { Column(Modifier.width(411.dp)) {
                 Text("بيانات تجريبية لمعاينة التصميم، ليست توصية تداول",Modifier.padding(16.dp),style=MaterialTheme.typography.labelSmall)
-                CurrentSetupView(Result.success(CurrentSetups(setups=listOf(setup)))) {}
+                CurrentSetupView(Result.success(CurrentSetups(setups=listOf(setup))),networkChart=false) {}
             } } }
         } }
         compose.onNodeWithText("الصفقة الحالية للمؤشر · الذهب").assertExists()
@@ -228,5 +228,33 @@ class UiRenderTest {
         }}
         save("iron-overlay-preview")
     }
+
+    private fun productionChart(iron:Boolean) {
+        fun raw(n:String)=javaClass.classLoader!!.getResourceAsStream(n)!!.bufferedReader().readText()
+        val setup=AppJson.decodeFromString(CurrentSetup.serializer(),raw("production-current-M15.json"))
+        val seed=AppJson.decodeFromString(IronStopsCurrent.serializer(),raw("production-iron.json")).signal!!
+        val signal=if(iron) Signal(0,"XAUUSD",seed.direction,"M30","WATCH","",0.0,seed.entry,seed.entry,seed.stop_loss,
+            take_profits=seed.take_profits,issued_at="",expires_at="",strategy="haitham_iron_stops")
+            else Signal(0,"XAUUSD",setup.direction,setup.timeframe,"WATCH","",0.0,setup.entry,setup.entry,setup.stop_loss,
+            take_profits=setup.take_profits,issued_at=setup.as_of,expires_at="",strategy="trend_targets")
+        val series=CandleSeries("XAUUSD",setup.timeframe,setup.source,setup.stale,"2026-11-24T16:01:06.163609Z",
+            setup.chart.candles.map { Candle(it.t,it.o,it.h,it.l,it.c) })
+        org.junit.Assert.assertTrue(validClosedSeries(signal.copy(timeframe="M15"),series))
+        org.junit.Assert.assertFalse(validClosedSeries(signal.copy(timeframe="M30"),series))
+        compose.setContent { CompositionLocalProvider(LocalArabic provides true,LocalLayoutDirection provides LayoutDirection.Rtl) {
+            TraderTheme(true) {Surface {Column(Modifier.width(411.dp).padding(12.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
+                Text(if(iron)"Haitham Iron Stops" else "Haitham Target Trend",style=MaterialTheme.typography.titleLarge)
+                Text("فحص عرض من بيانات الإنتاج المخزنة، ليس التقاطاً مباشراً",style=MaterialTheme.typography.labelSmall)
+                if(iron) {
+                    Text("من الروبوت عبر Telegram · التوصية #1")
+                    Text("مفتوحة حسب المصدر، مستويات من سجل المالك.")
+                }
+                ClosedCandleChartContent(signal,if(iron)Result.failure(Exception()) else Result.success(series)) {}
+            }}}
+        }}
+        save(if(iron)"production-iron-levels" else "production-target-chart")
+    }
+    @Test fun productionTargetChart()=productionChart(false)
+    @Test fun productionIronLevels()=productionChart(true)
 
 }
