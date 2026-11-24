@@ -30,8 +30,7 @@ INDICES = ("NAS100", "US500", "US30")
 
 
 def _ensure_table(db: Database) -> None:
-    db.run("""CREATE TABLE IF NOT EXISTS macro_cache (key TEXT PRIMARY KEY, payload TEXT, fetched_at TEXT,
-              ok INTEGER NOT NULL DEFAULT 1, error TEXT)""")
+    """macro_cache is created by the schema files."""
 
 
 def _get(db: Database, key: str) -> dict | None:

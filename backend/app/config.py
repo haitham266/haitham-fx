@@ -22,6 +22,8 @@ def _int(name: str, default: int) -> int:
 @dataclass
 class Settings:
     app_api_token: str | None = field(default_factory=lambda: _get("APP_API_TOKEN"))
+    # DATABASE_URL (postgres://...) selects PostgreSQL and wins; DATABASE_PATH is the SQLite file for local dev.
+    database_url: str | None = field(default_factory=lambda: _get("DATABASE_URL"))
     database_path: str = field(default_factory=lambda: _get("DATABASE_PATH", "data/trader.db"))
     log_level: str = field(default_factory=lambda: _get("LOG_LEVEL", "INFO"))
 

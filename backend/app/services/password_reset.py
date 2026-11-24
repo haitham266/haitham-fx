@@ -31,7 +31,8 @@ def reserve_request(db, email: str, ip: str) -> bool:
         for key in (email_key, ip_key):
             row = conn.execute("SELECT * FROM password_reset_limits WHERE key=?", (key,)).fetchone()
             if not row or row["window_start"] <= iso(now - timedelta(hours=1)):
-                conn.execute("INSERT OR REPLACE INTO password_reset_limits(key,window_start,count) VALUES (?,?,1)", (key, iso(now)))
+                conn.execute("INSERT INTO password_reset_limits(key,window_start,count) VALUES (?,?,1) "
+                             "ON CONFLICT(key) DO UPDATE SET window_start=excluded.window_start, count=1", (key, iso(now)))
             else:
                 conn.execute("UPDATE password_reset_limits SET count=count+1 WHERE key=?", (key,))
     return True
@@ -48,7 +49,8 @@ def deliver_code(st, email: str) -> None:
         return
     now = datetime.now(timezone.utc)
     code = f"{secrets.randbelow(100_000_000):08d}"
-    st.db.run("INSERT OR REPLACE INTO password_resets(email,code_hash,expires_at,attempts) VALUES (?,?,?,0)",
+    st.db.run("INSERT INTO password_resets(email,code_hash,expires_at,attempts) VALUES (?,?,?,0) "
+              "ON CONFLICT(email) DO UPDATE SET code_hash=excluded.code_hash, expires_at=excluded.expires_at, attempts=0",
               (email, digest(email, code), iso(now + timedelta(minutes=15))))
     try:
         from .transactional_email import send_reset_email
@@ -64,7 +66,7 @@ def consume_code(db, email: str, code: str, new_password: str) -> bool:
     # Compute the costly hash before transaction to avoid locking normal requests.
     password_hash = auth.hash_password(new_password)
     with db.tx() as conn:
-        row = conn.execute("SELECT * FROM password_resets WHERE email=?", (email,)).fetchone()
+        row = conn.execute("SELECT * FROM password_resets WHERE email=?" + db.for_update, (email,)).fetchone()
         if not row or row["expires_at"] <= now or row["attempts"] >= 5:
             return False
         if not secrets.compare_digest(candidate, row["code_hash"]):

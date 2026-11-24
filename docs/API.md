@@ -13,16 +13,17 @@ token (from `/api/auth/register` or `/api/auth/login`) or the legacy shared head
 | POST | `/api/auth/login` | exchange email+password for a bearer session token |
 | GET | `/api/auth/me` | current identity (`id`, `email`, `role`, `created_at`) |
 | POST | `/api/auth/logout` | revoke the current bearer token |
-| POST | `/api/auth/bootstrap-admin` | one-time launch bootstrap: `{"bootstrap_token": "..."}` promotes the calling user to admin when it matches the server env `ADMIN_BOOTSTRAP_TOKEN`; 403 on mismatch, 404 when the env is unset (disabled). Only ever promotes the caller |
+| POST | `/api/auth/bootstrap-admin` | one-time launch bootstrap: `{"bootstrap_token": "..."}` promotes the calling user to admin when it matches the server env `ADMIN_BOOTSTRAP_TOKEN`; 403 on mismatch, 404 when the env is unset (disabled). Only ever promotes the caller. **Single use:** a durable database marker is consumed in the same transaction as the promotion; every later call returns 410 even while the env token is still set |
 | GET | `/api/app/version` | public: latest Android release metadata (for in-app update checks) |
 | PUT | `/api/app/version` | admin only: publish Android release metadata |
 
 **Admin role.** Registration never elevates; admin is granted two ways, both operator-only:
-1. hosts with shell access: `cd backend && python -m app.cli make-admin user@example.com`
-   (the email must already be registered);
-2. hosts without shell access (e.g. Render): set `ADMIN_BOOTSTRAP_TOKEN` in the env, call
-   `POST /api/auth/bootstrap-admin` from the registered account, then **unset the env var
-   and redeploy** — while set, anyone holding the token can promote their own account.
+1. operator CLI, directly against the database named by `DATABASE_URL` (or `DATABASE_PATH`);
+   no user password, no HTTP: `cd backend && python -m app.cli make-admin user@example.com`
+   (the email must already be registered). There is no email-based auto-promotion;
+2. one-time launch bootstrap: set `ADMIN_BOOTSTRAP_TOKEN`, call `POST /api/auth/bootstrap-admin`
+   from the registered account. It works once, then the marker rejects every later use.
+   Unset the env var afterwards anyway.
 
 ## Market data & signals
 

@@ -208,3 +208,10 @@ CREATE TABLE IF NOT EXISTS password_resets (
 CREATE TABLE IF NOT EXISTS password_reset_limits (
     key TEXT PRIMARY KEY, window_start TEXT NOT NULL, count INTEGER NOT NULL DEFAULT 0
 );
+
+-- Durable one-shot flags: admin bootstrap consumption, SQLite->Postgres migration record
+CREATE TABLE IF NOT EXISTS system_markers (
+    name       TEXT PRIMARY KEY,
+    value      TEXT,
+    created_at TEXT NOT NULL
+);

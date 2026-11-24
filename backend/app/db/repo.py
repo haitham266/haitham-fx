@@ -69,10 +69,16 @@ def risk_settings(db: Database) -> RiskSettings:
 
 # ---------------------------------------------------------------- users & auth tokens
 
+class DuplicateEmail(Exception):
+    """An account with this (lowercased) email already exists."""
+
+
 def create_user(db: Database, email: str, password_hash: str, role: str = "user") -> dict[str, Any]:
-    cur = db.run("INSERT INTO users(email, password_hash, role, created_at) VALUES (?,?,?,?)",
-                 (email, password_hash, role, iso(utcnow())))
-    return get_user_by_id(db, cur.lastrowid)
+    uid = db.insert_id("INSERT INTO users(email, password_hash, role, created_at) VALUES (?,?,?,?) "
+                       "ON CONFLICT(email) DO NOTHING", (email, password_hash, role, iso(utcnow())))
+    if uid is None:
+        raise DuplicateEmail(email)
+    return get_user_by_id(db, uid)
 
 
 def get_user_by_email(db: Database, email: str) -> dict[str, Any] | None:
@@ -87,6 +93,29 @@ def set_user_role(db: Database, user_id: int, role: str) -> dict[str, Any]:
     """Change a user's role (used by the offline admin CLI, never by the API)."""
     db.run("UPDATE users SET role=? WHERE id=?", (role, user_id))
     return get_user_by_id(db, user_id)
+
+
+ADMIN_BOOTSTRAP_MARKER = "admin_bootstrap_consumed"
+
+
+def consume_admin_bootstrap(db: Database, user_id: int) -> str:
+    """One-time launch bootstrap, atomic. Inside one transaction: claim the durable marker and
+    promote ``user_id``. Returns "promoted" / "already_admin" (marker consumed either way) or
+    "used" when the marker already exists (nothing changes). The marker lives in the database,
+    so it survives restarts and a still-set env token cannot be replayed."""
+    with db.tx() as t:
+        row = t.execute("INSERT INTO system_markers(name, value, created_at) VALUES (?,?,?) "
+                        "ON CONFLICT(name) DO NOTHING RETURNING name",
+                        (ADMIN_BOOTSTRAP_MARKER, json.dumps({"user_id": user_id}), iso(utcnow()))).fetchone()
+        if row is None:
+            return "used"
+        u = t.execute("SELECT role FROM users WHERE id=?" + db.for_update, (user_id,)).fetchone()
+        if u is None:
+            raise LookupError("user not found")  # rolls the marker back too
+        if u["role"] == "admin":
+            return "already_admin"
+        t.execute("UPDATE users SET role='admin' WHERE id=?", (user_id,))
+        return "promoted"
 
 
 def insert_token(db: Database, token_hash: str, user_id: int, expires_at) -> None:
@@ -189,30 +218,32 @@ OPEN_STATUSES = (SignalStatus.CONFIRMED.value, SignalStatus.PENDING.value, Signa
 def insert_signal(db: Database, o: Opportunity) -> int | None:
     """Insert a new opportunity; returns id, or None if this setup was already issued."""
     tps = o.take_profits + [None, None]
-    cur = db.run(
-        """INSERT OR IGNORE INTO signals(setup_key, symbol, direction, timeframe, status, grade, score,
+    return db.insert_id(
+        """INSERT INTO signals(setup_key, symbol, direction, timeframe, status, grade, score,
            market_price, entry, stop_loss, tp1, tp2, tp3, payload, issued_at, expires_at, updated_at,
-           data_source) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+           data_source) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+           ON CONFLICT(setup_key) DO NOTHING""",
         (o.setup_key, o.symbol, o.direction.value, o.timeframe.value, o.status.value, o.grade.value,
          o.score.total, o.market_price, o.entry, o.stop_loss, tps[0], tps[1], tps[2],
          json.dumps(o.to_dict(), ensure_ascii=False), iso(o.issued_at), iso(o.expires_at),
          iso(o.issued_at), o.data_source))
-    return cur.lastrowid if cur.rowcount else None
 
 
 def refresh_signal_status(db: Database, setup_key: str, status: str, score: float, grade: str,
                           payload: dict) -> None:
     """Re-scan of an already issued setup: update its status while it hasn't been filled.
     Entry/SL/TP are frozen at issue time so the history can't be rewritten."""
-    db.run("""UPDATE signals SET status=?, score=?, grade=?, updated_at=?,
-              payload=json_set(payload, '$.status', ?, '$.score', json(?), '$.reasons', json(?),
-                               '$.warnings', json(?), '$.ai_review', json(?), '$.grade', ?,
-                               '$.targets_hit', json(?))
-              WHERE setup_key=? AND status IN ('PENDING','WATCH','CONFIRMED')""",
-           (status, score, grade, iso(utcnow()), status, json.dumps(payload["score"], ensure_ascii=False),
-            json.dumps(payload["reasons"], ensure_ascii=False), json.dumps(payload.get("warnings", []), ensure_ascii=False),
-            json.dumps(payload.get("ai_review"), ensure_ascii=False), grade,
-            json.dumps(payload.get("targets_hit", [])), setup_key))
+    with db.tx() as t:  # portable read / merge / write (no engine-specific JSON functions)
+        row = t.execute("SELECT payload FROM signals WHERE setup_key=? AND status IN ('PENDING','WATCH','CONFIRMED')"
+                        + db.for_update, (setup_key,)).fetchone()
+        if row is None:
+            return
+        doc = json.loads(row["payload"])
+        doc.update({"status": status, "score": payload["score"], "reasons": payload["reasons"],
+                    "warnings": payload.get("warnings", []), "ai_review": payload.get("ai_review"),
+                    "grade": grade, "targets_hit": payload.get("targets_hit", [])})
+        t.execute("UPDATE signals SET status=?, score=?, grade=?, updated_at=?, payload=? WHERE setup_key=?",
+                  (status, score, grade, iso(utcnow()), json.dumps(doc, ensure_ascii=False), setup_key))
 
 
 def get_signal(db: Database, signal_id: int) -> dict[str, Any] | None:
@@ -262,8 +293,8 @@ def save_track(db: Database, signal_id: int, status: str, state: dict, *, filled
 
 
 def add_signal_event(db: Database, signal_id: int, kind: str, price: float | None, at: datetime) -> bool:
-    cur = db.run("INSERT OR IGNORE INTO signal_events(signal_id, kind, price, at) VALUES (?,?,?,?)",
-                 (signal_id, kind, price, iso(at)))
+    cur = db.run("INSERT INTO signal_events(signal_id, kind, price, at) VALUES (?,?,?,?) "
+                 "ON CONFLICT(signal_id, kind) DO NOTHING", (signal_id, kind, price, iso(at)))
     return cur.rowcount > 0
 
 
@@ -290,9 +321,9 @@ def closed_results(db: Database, *, symbol: str | None = None, since: datetime |
 # ---------------------------------------------------------------- notifications
 def add_notification(db: Database, dedupe_key: str, kind: str, title: str, body: str,
                      signal_id: int | None = None) -> int | None:
-    cur = db.run("""INSERT OR IGNORE INTO notifications(dedupe_key, kind, title, body, signal_id, created_at)
-                    VALUES (?,?,?,?,?,?)""", (dedupe_key, kind, title, body, signal_id, iso(utcnow())))
-    return cur.lastrowid if cur.rowcount else None
+    return db.insert_id("""INSERT INTO notifications(dedupe_key, kind, title, body, signal_id, created_at)
+                           VALUES (?,?,?,?,?,?) ON CONFLICT(dedupe_key) DO NOTHING""",
+                        (dedupe_key, kind, title, body, signal_id, iso(utcnow())))
 
 
 def notifications_after(db: Database, after_id: int, limit: int = 100) -> list[dict]:
@@ -352,10 +383,10 @@ def list_analyses(db: Database) -> list[dict]:
 
 def save_report(db: Database, kind: str, language: str, generator: str, content: str, data: dict,
                 data_as_of: datetime | None) -> int:
-    return db.run("""INSERT INTO reports(created_at, kind, language, generator, content, data, data_as_of)
-                     VALUES (?,?,?,?,?,?,?)""",
-                  (iso(utcnow()), kind, language, generator, content, json.dumps(data, ensure_ascii=False),
-                   iso(data_as_of))).lastrowid
+    return db.insert_id("""INSERT INTO reports(created_at, kind, language, generator, content, data, data_as_of)
+                           VALUES (?,?,?,?,?,?,?)""",
+                        (iso(utcnow()), kind, language, generator, content, json.dumps(data, ensure_ascii=False),
+                         iso(data_as_of)))
 
 
 def latest_report(db: Database) -> dict | None:
@@ -390,7 +421,7 @@ def provider_status(db: Database) -> list[dict]:
 
 # ---------------------------------------------------------------- devices & journal
 def add_device(db: Database, token: str, platform: str = "android") -> None:
-    db.run("INSERT OR IGNORE INTO devices(token, platform, created_at) VALUES (?,?,?)",
+    db.run("INSERT INTO devices(token, platform, created_at) VALUES (?,?,?) ON CONFLICT(token) DO NOTHING",
            (token, platform, iso(utcnow())))
 
 
@@ -404,8 +435,8 @@ def remove_device(db: Database, token: str) -> None:
 
 def add_journal(db: Database, entry: dict) -> int:
     cols = ["signal_id", "symbol", "direction", "lots", "entry", "stop_loss", "risk_amount", "opened_at", "note"]
-    return db.run(f"INSERT INTO journal({','.join(cols)}) VALUES ({','.join('?' * len(cols))})",
-                  tuple(entry.get(c) for c in cols)).lastrowid
+    return db.insert_id(f"INSERT INTO journal({','.join(cols)}) VALUES ({','.join('?' * len(cols))})",
+                        tuple(entry.get(c) for c in cols))
 
 
 def close_journal(db: Database, jid: int, pnl: float, closed_at: datetime) -> bool:

@@ -1,6 +1,7 @@
 from datetime import datetime, timedelta, timezone
 
-from app.db.database import Database, iso
+from app.db.database import iso
+from tests.dbutil import new_db
 from app.db import repo
 from app.services import auth, password_reset
 
@@ -10,7 +11,7 @@ def account(db):
 
 
 def test_reset_single_use_revokes_sessions_and_changes_password():
-    db = Database(":memory:")
+    db = new_db()
     user = account(db)
     repo.insert_token(db, auth.token_hash("old-session"), user["id"], datetime.now(timezone.utc) + timedelta(days=1))
     db.run("INSERT INTO password_resets VALUES (?,?,?,0)", (user["email"], password_reset.digest(user["email"], "12345678"), iso(datetime.now(timezone.utc) + timedelta(minutes=15))))
@@ -22,7 +23,7 @@ def test_reset_single_use_revokes_sessions_and_changes_password():
 
 
 def test_reset_expired_and_attempt_lockout():
-    db = Database(":memory:")
+    db = new_db()
     user = account(db)
     db.run("INSERT INTO password_resets VALUES (?,?,?,0)", (user["email"], password_reset.digest(user["email"], "12345678"), iso(datetime.now(timezone.utc) - timedelta(seconds=1))))
     assert not password_reset.consume_code(db, user["email"], "12345678", "new-password")
@@ -34,7 +35,7 @@ def test_reset_expired_and_attempt_lockout():
 
 
 def test_reset_throttles_existing_and_unknown_equally():
-    db = Database(":memory:")
+    db = new_db()
     for email in ("test@example.com", "missing@example.com"):
         assert [password_reset.reserve_request(db, email, "127.0.0.1") for _ in range(4)] == [True, True, True, False]
     db.close()
@@ -46,7 +47,7 @@ def test_request_api_is_neutral_and_reset_api_consumes_code(monkeypatch):
     from app.main import create_app
     from app.state import AppState
     cfg = Settings(enable_scheduler=False)
-    db = Database(":memory:")
+    db = new_db()
     st = AppState(cfg, db=db, providers=[])
     delivered = []
     monkeypatch.setattr(password_reset, "deliver_code", lambda state, email: delivered.append(email))

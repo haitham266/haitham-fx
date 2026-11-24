@@ -6,7 +6,7 @@ pytest.importorskip("httpx")
 from fastapi.testclient import TestClient  # noqa: E402
 
 from app.config import Settings  # noqa: E402
-from app.db.database import Database  # noqa: E402
+from tests.dbutil import new_db, new_target, reopen  # noqa: E402
 from app.main import create_app  # noqa: E402
 from app.state import AppState  # noqa: E402
 
@@ -19,12 +19,12 @@ RELEASE = {"version_code": 12, "version_name": "1.2.0",
 BOOTSTRAP_TOKEN = "launch-secret-123"
 
 
-def make_client(bootstrap_token=None):
+def make_client(bootstrap_token=None, db=None):
     cfg = Settings()
     cfg.app_api_token = "test-token"
     cfg.enable_scheduler = False
     cfg.admin_bootstrap_token = bootstrap_token
-    st = AppState(cfg, db=Database(":memory:"), providers=[])
+    st = AppState(cfg, db=db or new_db(), providers=[])
     return TestClient(create_app(cfg, st))
 
 
@@ -142,9 +142,9 @@ def test_bootstrap_admin_promotes_caller():
         assert r.status_code == 200 and r.json()["user"]["role"] == "admin"
         assert c.get("/api/auth/me", headers=h).json()["role"] == "admin"
         assert c.put("/api/app/version", json=RELEASE, headers=h).status_code == 200
-        # idempotent while the env var is still set
+        # single use: rejected from now on even while the env var is still set
         r = c.post("/api/auth/bootstrap-admin", json={"bootstrap_token": BOOTSTRAP_TOKEN}, headers=h)
-        assert r.status_code == 200 and r.json()["user"]["role"] == "admin"
+        assert r.status_code == 410
 
 
 def test_bootstrap_admin_rejects_wrong_token():
@@ -182,6 +182,51 @@ def test_bootstrap_admin_legacy_api_key_already_admin():
         r = c.post("/api/auth/bootstrap-admin", json={"bootstrap_token": BOOTSTRAP_TOKEN},
                    headers={"X-API-Key": "test-token"})
         assert r.status_code == 200 and r.json()["role"] == "admin"
+
+
+def boot(c, h, token=BOOTSTRAP_TOKEN):
+    return c.post("/api/auth/bootstrap-admin", json={"bootstrap_token": token}, headers=h)
+
+
+def test_bootstrap_marker_is_durable_across_restart_and_blocks_other_accounts():
+    db, env = new_target()
+    with make_client(BOOTSTRAP_TOKEN, db=db) as c:
+        h1 = bearer(register(c, "first@example.com"))
+        h2 = bearer(register(c, "second@example.com"))
+        assert boot(c, h1).status_code == 200
+    # "restart": new app process, same database, the env token is still set
+    with make_client(BOOTSTRAP_TOKEN, db=reopen(env)) as c:
+        h2 = bearer(c.post("/api/auth/login", json={"email": "second@example.com", "password": "password123"}))
+        assert boot(c, h2).status_code == 410
+        assert c.get("/api/auth/me", headers=h2).json()["role"] == "user"
+        h3 = bearer(register(c, "third@example.com"))
+        assert boot(c, h3).status_code == 410
+        assert c.get("/api/auth/me", headers=h3).json()["role"] == "user"
+
+
+def test_bootstrap_wrong_token_and_api_key_do_not_consume_marker():
+    with make_client(bootstrap_token=BOOTSTRAP_TOKEN) as c:
+        h = bearer(register(c))
+        assert boot(c, h, "nope").status_code == 403
+        assert boot(c, {"X-API-Key": "test-token"}).status_code == 200  # legacy key, no promotion
+        assert boot(c, h).status_code == 200  # marker still unclaimed
+        assert c.get("/api/auth/me", headers=h).json()["role"] == "admin"
+
+
+def test_bootstrap_concurrent_calls_promote_exactly_one_account():
+    import concurrent.futures as cf
+    with make_client(bootstrap_token=BOOTSTRAP_TOKEN) as c:
+        hs = [bearer(register(c, f"u{i}@example.com")) for i in range(6)]
+        with cf.ThreadPoolExecutor(6) as ex:
+            codes = list(ex.map(lambda h: boot(c, h).status_code, hs))
+        assert sorted(codes) == [200] + [410] * 5
+        roles = [c.get("/api/auth/me", headers=h).json()["role"] for h in hs]
+        assert roles.count("admin") == 1
+
+
+def test_register_duplicate_email_is_409(client):
+    assert register(client).status_code == 201
+    assert register(client, "USER@example.com").status_code == 409
 
 
 # ------------------------------------------------------------------ app version

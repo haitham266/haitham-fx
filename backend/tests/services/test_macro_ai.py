@@ -4,7 +4,7 @@ from datetime import datetime, timedelta, timezone
 
 import pytest
 
-from app.db.database import Database
+from tests.dbutil import new_db
 from app.engine.models import Direction
 from app.providers.base import ProviderError
 from app.providers.macro import parse_av_news, parse_av_series, parse_fmp_news, parse_fmp_treasury
@@ -71,7 +71,7 @@ class FakeClient:
 
 
 def test_macro_service_respects_ttl_and_survives_failures():
-    db = Database(":memory:")
+    db = new_db()
     c = FakeClient()
     svc = MacroService(db, c, spacing=0)
     r1 = asyncio.run(svc.refresh(NOW))
@@ -92,7 +92,7 @@ class FlakyClient(FakeClient):
 
 
 def test_failed_macro_series_retries_after_10_minutes_not_ttl():
-    db = Database(":memory:")
+    db = new_db()
     c = FlakyClient()
     svc = MacroService(db, c, spacing=0)
     asyncio.run(svc.refresh(NOW))
@@ -114,7 +114,7 @@ def test_ai_review_validation_bounds_and_json_extraction():
 
 
 def test_ai_review_is_cached_and_failures_are_harmless(monkeypatch):
-    db = Database(":memory:")
+    db = new_db()
     calls = []
 
     async def fake_call(prompt, max_tokens=1500):
@@ -136,9 +136,9 @@ def test_ai_review_is_cached_and_failures_are_harmless(monkeypatch):
 
 def test_scanner_applies_ai_reject(monkeypatch):
     """A REJECT verdict turns an actionable idea into WATCH and lowers its score."""
-    from app.engine.models import Grade, Opportunity, ScoreBreakdown, SignalStatus, Timeframe
+    from app.engine.models import Opportunity, ScoreBreakdown, SignalStatus, Timeframe
     from app.services import scanner
-    db = Database(":memory:")
+    db = new_db()
     opp = Opportunity("XAUUSD", Direction.BUY, Timeframe.H1, SignalStatus.PENDING, 4000, 3990, 3980, [4010, 4020, 4040],
                       ["a", "b", "c"], [1, 2, 4], ScoreBreakdown(20, 15, 15, 10, 8, 7), ["r"], ["c"], ["i"], NOW,
                       NOW + timedelta(hours=24), (3985, 3990), "k1", NOW)

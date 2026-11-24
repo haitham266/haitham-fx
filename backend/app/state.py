@@ -6,7 +6,7 @@ from datetime import datetime, timezone
 
 from .config import Settings
 from .db import repo
-from .db.database import Database
+from .db.database import open_database
 from .providers.registry import build_providers
 from .providers.macro import MacroClient
 from .services.macro import MacroService
@@ -14,9 +14,9 @@ from .services.market_data import MarketDataService
 
 
 class AppState:
-    def __init__(self, settings: Settings, db: Database | None = None, providers=None):
+    def __init__(self, settings: Settings, db=None, providers=None):
         self.settings = settings
-        self.db = db or Database(settings.database_path)
+        self.db = db or open_database(settings)
         repo.seed_assets(self.db)
         self.providers = providers if providers is not None else build_providers(settings)
         self.md = MarketDataService(self.db, self.providers)

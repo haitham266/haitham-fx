@@ -6,7 +6,7 @@ pytest.importorskip("httpx")
 from fastapi.testclient import TestClient  # noqa: E402
 
 from app.config import Settings  # noqa: E402
-from app.db.database import Database  # noqa: E402
+from tests.dbutil import new_db  # noqa: E402
 from app.main import create_app  # noqa: E402
 from app.state import AppState  # noqa: E402
 
@@ -16,7 +16,7 @@ def client():
     cfg = Settings()
     cfg.app_api_token = "test-token"
     cfg.enable_scheduler = False
-    st = AppState(cfg, db=Database(":memory:"), providers=[])
+    st = AppState(cfg, db=new_db(), providers=[])
     with TestClient(create_app(cfg, st)) as c:
         c.headers.update({"X-API-Key": "test-token"})
         yield c

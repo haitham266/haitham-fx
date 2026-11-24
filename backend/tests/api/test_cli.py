@@ -7,29 +7,34 @@ from fastapi.testclient import TestClient  # noqa: E402
 
 from app import cli  # noqa: E402
 from app.config import Settings  # noqa: E402
-from app.db.database import Database  # noqa: E402
+from tests.dbutil import new_target  # noqa: E402
 from app.main import create_app  # noqa: E402
 from app.state import AppState  # noqa: E402
 
 
 @pytest.fixture
-def db_path(tmp_path):
-    return str(tmp_path / "trader.db")
+def db_path():
+    """Name kept for the tests below; it is the env (DATABASE_URL or DATABASE_PATH) of a fresh db."""
+    return new_target()
 
 
 @pytest.fixture
 def client(db_path):
+    db, _env = db_path
     cfg = Settings()
     cfg.app_api_token = "test-token"
     cfg.enable_scheduler = False
-    cfg.database_path = db_path
-    st = AppState(cfg, db=Database(db_path), providers=[])
+    st = AppState(cfg, db=db, providers=[])
     with TestClient(create_app(cfg, st)) as c:
         yield c
 
 
 def run_cli(monkeypatch, db_path, *argv):
-    monkeypatch.setenv("DATABASE_PATH", db_path)
+    _db, env = db_path
+    monkeypatch.delenv("DATABASE_URL", raising=False)
+    monkeypatch.delenv("DATABASE_PATH", raising=False)
+    for k, v in env.items():
+        monkeypatch.setenv(k, v)
     return cli.main(list(argv))
 
 

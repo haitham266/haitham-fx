@@ -5,3 +5,4 @@ numpy>=1.26
 pydantic>=2.7
 # optional: Firebase push notifications (only if FCM_SERVICE_ACCOUNT_FILE is set)
 google-auth>=2.30
+psycopg[binary]>=3.2,<4.0   # PostgreSQL driver, used when DATABASE_URL is set

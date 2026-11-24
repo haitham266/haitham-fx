@@ -3,11 +3,10 @@ The synthetic candles exist only in tests; the app has no fake-data code path.""
 import asyncio
 from datetime import datetime, timedelta, timezone
 
-import numpy as np
 import pytest
 
 from app.db import repo
-from app.db.database import Database
+from tests.dbutil import new_db
 from app.engine.levels import resample
 from app.engine.models import Candles, Timeframe
 from app.engine.news import EconomicEvent
@@ -52,7 +51,7 @@ def run(coro):
 
 @pytest.fixture
 def env():
-    db = Database(":memory:")
+    db = new_db()
     repo.seed_assets(db)
     for a in repo.list_assets(db):
         if a["symbol"] != "XAUUSD":
@@ -166,7 +165,7 @@ def test_news_alerts_dedup_and_report(env):
 
 
 def test_settings_validation():
-    db = Database(":memory:")
+    db = new_db()
     s = repo.update_settings(db, {"risk": {"risk_per_trade": 50}})
     assert s["risk"]["risk_per_trade"] == 50 and s["risk"]["capital"] == 50_000
     with pytest.raises(KeyError):

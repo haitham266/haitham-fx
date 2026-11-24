@@ -4,7 +4,8 @@ Self-registration is OPEN but never grants privileges: every registered account 
 role=user. The admin role is granted only to server operators, two ways:
 - offline CLI on a host with shell access: `python -m app.cli make-admin <email>`
 - one-time launch bootstrap: POST /api/auth/bootstrap-admin with the server-set
-  ADMIN_BOOTSTRAP_TOKEN (for hosts without shell access; unset it right after bootstrap)
+  ADMIN_BOOTSTRAP_TOKEN. It works exactly once: a durable database marker is consumed in the
+  same transaction as the promotion, and later calls get 410 even if the env token stays set.
 """
 from __future__ import annotations
 
@@ -55,7 +56,10 @@ def register(body: Credentials, st=Depends(state)):
     if repo.get_user_by_email(st.db, email):
         raise HTTPException(409, "email already registered")
     # Registration never elevates: admin is granted only via CLI or launch bootstrap.
-    user = repo.create_user(st.db, email, authsvc.hash_password(body.password), "user")
+    try:
+        user = repo.create_user(st.db, email, authsvc.hash_password(body.password), "user")
+    except repo.DuplicateEmail:
+        raise HTTPException(409, "email already registered")
     return issue_token(st, user)
 
 
@@ -66,8 +70,8 @@ class BootstrapIn(BaseModel):
 @router.post("/auth/bootstrap-admin")
 def bootstrap_admin(body: BootstrapIn, ident=Depends(require_user), st=Depends(state)):
     """One-time launch bootstrap: promote the calling user to admin when the server-set
-    ADMIN_BOOTSTRAP_TOKEN matches. For hosts without shell access; unset the env var
-    right after bootstrap. Only ever promotes the caller, never another account."""
+    ADMIN_BOOTSTRAP_TOKEN matches and the durable marker is still unclaimed. Only ever promotes
+    the caller, never another account."""
     expected = st.settings.admin_bootstrap_token
     if not expected:
         raise HTTPException(404, "bootstrap endpoint disabled (ADMIN_BOOTSTRAP_TOKEN not set)")
@@ -75,8 +79,10 @@ def bootstrap_admin(body: BootstrapIn, ident=Depends(require_user), st=Depends(s
         raise HTTPException(403, "invalid bootstrap token")
     if ident.user is None:  # legacy X-API-Key caller: already admin-equivalent
         return {"ok": True, "role": "admin", "note": "X-API-Key callers are already admin"}
-    if ident.user["role"] != "admin":
-        repo.set_user_role(st.db, ident.user["id"], "admin")
+    # Single use: the durable DB marker is claimed in the same transaction as the promotion, so
+    # every later call is rejected even while ADMIN_BOOTSTRAP_TOKEN is still set in the env.
+    if repo.consume_admin_bootstrap(st.db, ident.user["id"]) == "used":
+        raise HTTPException(410, "bootstrap already used; promote accounts with the operator CLI")
     return {"ok": True, "user": user_out(repo.get_user_by_id(st.db, ident.user["id"]))}
 
 

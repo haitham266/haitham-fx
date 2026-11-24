@@ -46,10 +46,7 @@ BRIEF_FORMAT = """أعد JSON بهذا الشكل بالضبط:
 
 
 def ensure_tables(db: Database) -> None:
-    db.run("""CREATE TABLE IF NOT EXISTS ai_reviews (setup_key TEXT PRIMARY KEY, payload TEXT NOT NULL,
-              model TEXT, created_at TEXT NOT NULL)""")
-    db.run("""CREATE TABLE IF NOT EXISTS ai_briefs (id INTEGER PRIMARY KEY AUTOINCREMENT, symbol TEXT NOT NULL,
-              payload TEXT NOT NULL, model TEXT, created_at TEXT NOT NULL)""")
+    """Tables are created by the schema files; kept so callers stay unchanged."""
 
 
 def enabled(ai_settings: dict) -> bool:
@@ -125,7 +122,9 @@ async def review_signal(db: Database, signal: dict, analysis: dict, macro: dict)
         return None
     review["model"] = model
     review["created_at"] = iso(datetime.now(timezone.utc))
-    db.run("INSERT OR REPLACE INTO ai_reviews(setup_key, payload, model, created_at) VALUES (?,?,?,?)",
+    db.run("INSERT INTO ai_reviews(setup_key, payload, model, created_at) VALUES (?,?,?,?) "
+           "ON CONFLICT(setup_key) DO UPDATE SET payload=excluded.payload, model=excluded.model, "
+           "created_at=excluded.created_at",
            (signal["setup_key"], json.dumps(review, ensure_ascii=False), model, review["created_at"]))
     return review
 
