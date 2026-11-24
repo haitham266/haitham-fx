@@ -10,12 +10,14 @@ from .api.accounts import router as accounts_router
 from .api.routes import router
 from .config import Settings, settings
 from .scheduler import Scheduler
+from .logging_config import quiet_http_logging
 from .state import AppState
 
 
 def create_app(cfg: Settings | None = None, app_state: AppState | None = None) -> FastAPI:
     cfg = cfg or settings
     logging.basicConfig(level=cfg.log_level, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
+    quiet_http_logging()
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):

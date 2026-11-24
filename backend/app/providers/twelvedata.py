@@ -79,7 +79,7 @@ class TwelveDataProvider(DataProvider):
         try:
             r = await client.get(f"{BASE_URL}{path}", params={**params, "apikey": self.api_key})
         except Exception as e:  # network
-            raise ProviderError(f"twelvedata network error: {e}") from e
+            raise ProviderError("twelvedata network error") from None
         if r.status_code == 429:
             raise ProviderError("twelvedata rate limit reached")
         if r.status_code >= 400:
