@@ -101,6 +101,12 @@ fun OpportunitiesScreen(onOpenSignal: (Long) -> Unit) {
             FilterChip(f.direction == "BUY", { vm.update(f.copy(direction = if (f.direction == "BUY") null else "BUY")) }, { Text(tr("شراء", "Buy")) })
             FilterChip(f.direction == "SELL", { vm.update(f.copy(direction = if (f.direction == "SELL") null else "SELL")) }, { Text(tr("بيع", "Sell")) })
         }
+        FilterRow {
+            FilterChip(f.timeframe == null, { vm.update(f.copy(timeframe = null)) }, { Text(tr("كل الفريمات", "All timeframes")) })
+            listOf("M15" to tr("15 دقيقة", "15 minutes"), "H1" to tr("ساعة", "1 hour"), "H4" to tr("4 ساعات", "4 hours")).forEach { (timeframe, label) ->
+                FilterChip(f.timeframe == timeframe, { vm.update(f.copy(timeframe = timeframe)) }, { Text("$label · $timeframe") })
+            }
+        }
         PullToRefreshBox(isRefreshing = refreshing, onRefresh = { vm.load() }, modifier = Modifier.fillMaxSize()) {
             LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp),
                        modifier = Modifier.fillMaxSize()) {
