@@ -55,7 +55,9 @@ fun AboutUpdateContent(result:Result<AppVersion>?, checking:Boolean, check:()->U
         OutlinedButton(enabled=!checking,onClick=check) { Text(tr("التحقق من التحديثات", "Check for updates")) }
         Text(tr("التنزيل يتحقق من الملف والتوقيع، والتثبيت بموافقة Android.", "Download verifies the file and signature. Android asks before installing."),style=MaterialTheme.typography.labelSmall,color=tc.muted)
         HorizontalDivider(Modifier.padding(vertical=12.dp),color=tc.border)
-        Text(tr("برمجة وتصميم: هيثم العريفي", "Programming and design: Haitham Al-areefi"),style=MaterialTheme.typography.titleMedium)
-        Text(tr("معلومات التواصل قيد الاعتماد قبل النشر", "Contact details pending approval before publication"),style=MaterialTheme.typography.bodySmall,color=tc.muted)
+        Text("برمجة وتصميم: هيثم العريفي",style=MaterialTheme.typography.titleMedium)
+        Text("\u200E775130005",style=MaterialTheme.typography.titleLarge,color=tc.gold)
+        OutlinedButton(onClick={},enabled=false) { Text(tr("التواصل عبر WhatsApp", "Contact via WhatsApp")) }
+        Text(tr("خيار للمعاينة، زر WhatsApp غير مفعّل حتى موافقتك.", "Preview option, WhatsApp button disabled pending approval."),style=MaterialTheme.typography.bodySmall,color=tc.muted)
     }
 }
