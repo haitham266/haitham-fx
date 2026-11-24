@@ -188,7 +188,7 @@ class UiRenderTest {
                     listOf("M5","M15","M30","H1","H4").forEach { tf -> FilterChip(tf=="M15",{},{Text(tf)}) }
                 }
                 Text("XAUUSD · M15 · "+if(buy)"BUY" else "SELL")
-                Text("سعر mid تجريبي: 3614.91 · 18:04:00 UTC+3")
+                Text("السعر الحالي التجريبي: 3614.91 · 18:04:00 UTC+3")
                 Text(if(buy) "خسارة سعرية عائمة: 0.24 = 24 نقطة*" else "ربح سعري عائم: 0.24 = 24 نقطة*")
                 Text("* افتراض للمعاينة: النقطة 0.01، ليست أرباح حساب أو نتيجة مغلقة.",style=MaterialTheme.typography.labelSmall)
                 SignalSnapshotCanvas(signal,chart,previewMid=3614.91)
@@ -202,5 +202,31 @@ class UiRenderTest {
     }
     @Test fun targetOverlaySell()=targetOverlayPreview(false)
     @Test fun targetOverlayBuy()=targetOverlayPreview(true)
+
+    @Test fun ironOverlayPreview() {
+        val bars=(0..46).map { i ->
+            val p=3604.0-i*.25+kotlin.math.sin(i*.6)*5
+            SignalChartBar(1795520400L+i*1800,p,p+4,p-4,p+kotlin.math.cos(i.toDouble())*2)
+        }
+        val signal=Signal(1,"XAUUSD","SELL","M30","ACTIVE","",0.0,3591.56,3591.56,3695.05,
+            take_profits=listOf(3539.81),issued_at="",expires_at="",strategy="haitham_iron_stops")
+        val chart=SignalChartSnapshot(available=true,symbol="XAUUSD",timeframe="M30",source="synthetic preview",signal_time=bars[39].t,candles=bars)
+        compose.setContent { CompositionLocalProvider(LocalArabic provides true,LocalLayoutDirection provides LayoutDirection.Rtl) {
+            TraderTheme(true) {Surface {Column(Modifier.width(411.dp).padding(12.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
+                Text("Haitham Iron Stops",style=MaterialTheme.typography.titleLarge)
+                Text("معاينة تصميم، الشموع تجريبية وليست مباشرة",color=MaterialTheme.colorScheme.error)
+                Text("من الروبوت عبر Telegram")
+                Text("التوصية #1 · مفتوحة حسب المصدر · SELL")
+                Text("المستويات من قناة المالك، وليست حساباً مباشراً.")
+                Text("السعر الحالي والربح العائم غير متاحين دون مصدر موثق.")
+                SignalSnapshotCanvas(signal,chart)
+                Text("E الدخول · SL وقف الخسارة · 1 الهدف")
+                Text("وقت القناة، المنطقة الزمنية غير مؤكدة")
+                Text("2026-11-23 05:00:00")
+                Text("الحالة حسب المالك، وليست أداء حساب مستقلاً تم التحقق منه.",style=MaterialTheme.typography.labelSmall)
+            }}}
+        }}
+        save("iron-overlay-preview")
+    }
 
 }

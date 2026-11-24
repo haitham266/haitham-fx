@@ -122,8 +122,8 @@ fun SignalSnapshotCanvas(signal: Signal, chart: SignalChartSnapshot, previewMid:
             drawLine(l.color.copy(alpha=.6f),Offset(right,yy),Offset(right+5.dp.toPx(),ly),1f)
             val bx=right+5.dp.toPx();val by=ly-12.dp.toPx()
             drawRoundRect(l.color.copy(alpha=.95f),Offset(bx,by),Size(96.dp.toPx(),25.dp.toPx()),CornerRadius(3.dp.toPx()))
-            val text=when(l.label) { "ENTRY" -> "E";"SL" -> "SL";else -> l.label }
-            label(text+"  "+String.format(java.util.Locale.US,"%.2f",l.price),bx+4.dp.toPx(),ly+4.dp.toPx(),Color(0xFF07121B))
+            val text=when(l.label) { "ENTRY" -> "E";"SL" -> "SL";"MID" -> "";else -> l.label }
+            label((if(text.isEmpty()) "" else text+"  ")+String.format(java.util.Locale.US,"%.2f",l.price),bx+4.dp.toPx(),ly+4.dp.toPx(),Color(0xFF07121B))
         }
         listOf(0,bars.lastIndex/2,bars.lastIndex).forEach { i ->
             label(DateTimeFormatter.ofPattern("HH:mm").withZone(ZoneOffset.UTC).format(Instant.ofEpochSecond(bars[i].t)),x(i).coerceAtMost(right-30.dp.toPx()),size.height-7.dp.toPx(),tc.muted)
