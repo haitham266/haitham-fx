@@ -79,7 +79,7 @@ fun OpportunitiesScreen(onOpenSignal: (Long) -> Unit) {
         Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text(tr("التوصيات", "Recommendations"), style = MaterialTheme.typography.headlineSmall)
-                Text("TRADER INTELLIGENCE", color = LocalTrade.current.muted, style = MaterialTheme.typography.labelSmall)
+                BrandHeader(compact = true)
             }
             TextButton(onClick = { vm.load() }) { Text(tr("تحديث ↻", "Refresh ↻")) }
         }

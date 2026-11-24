@@ -375,3 +375,8 @@ data class AccountUser(val id: Long, val email: String, val role: String = "user
 data class AuthResponse(val access_token: String, val user: AccountUser)
 @Serializable
 data class AppVersion(val version_code: Int = 0, val version_name: String = "", val apk_url: String = "", val sha256: String = "", val min_supported_code: Int = 0)
+
+@Serializable
+data class ResetEmail(val email: String)
+@Serializable
+data class ResetPassword(val email: String, val code: String, val new_password: String)

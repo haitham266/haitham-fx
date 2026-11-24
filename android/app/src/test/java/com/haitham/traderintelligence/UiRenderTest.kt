@@ -84,4 +84,15 @@ class UiRenderTest {
         save("verified-login")
     }
 
+    @org.junit.Ignore("Robolectric dialog-window idle loop; validate on device before release")
+    @Test fun passwordReset() {
+        compose.setContent {
+            CompositionLocalProvider(LocalArabic provides true, LocalLayoutDirection provides LayoutDirection.Rtl) {
+                TraderTheme(true) { PasswordResetDialog("https://trader-intelligence.onrender.com/", "") {} }
+            }
+        }
+        compose.onNodeWithText("استعادة كلمة المرور").assertExists()
+        save("verified-password-reset")
+    }
+
 }

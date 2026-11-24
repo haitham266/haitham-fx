@@ -22,6 +22,7 @@ fun LoginScreen(settings: SettingsStore) {
     val context = LocalContext.current
     val prefs by settings.prefs.collectAsState(initial = null)
     var url by remember { mutableStateOf("https://trader-intelligence.onrender.com/") }
+    var reset by remember { mutableStateOf(false) }
     var advanced by remember { mutableStateOf(false) }
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
@@ -32,10 +33,10 @@ fun LoginScreen(settings: SettingsStore) {
     val ar = com.haitham.traderintelligence.ui.i18n.LocalArabic.current
     fun text(arabic: String, english: String) = if (ar) arabic else english
     LaunchedEffect(prefs?.serverUrl) { url = prefs?.serverUrl ?: "https://trader-intelligence.onrender.com/" }
+    if (reset) PasswordResetDialog(url, email) { reset = false }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Spacer(Modifier.height(32.dp))
-        Pill("TI", MaterialTheme.colorScheme.primary, true)
-        Text("TRADER\nINTELLIGENCE", style = MaterialTheme.typography.headlineLarge)
+        BrandHeader()
         Text(if (register) text("إنشاء حساب", "Create an account") else text("مرحباً بعودتك", "Welcome back"), style = MaterialTheme.typography.titleLarge)
         Text(text("توصياتك وطرقك في مكان واحد", "Your methods and signals in one place"), color = LocalTrade.current.muted)
         if (advanced) OutlinedTextField(url, { url = it.trim() }, label = { Text(text("رابط الخادم", "Server URL")) }, singleLine = true, modifier = Modifier.fillMaxWidth())
@@ -72,6 +73,6 @@ fun LoginScreen(settings: SettingsStore) {
             Text(if (register) text("عندي حساب بالفعل", "I already have an account") else text("ليس لديك حساب؟ إنشاء حساب", "No account? Sign up"))
         }
         TextButton(onClick = { advanced = !advanced }) { Text(text("إعدادات متقدمة", "Advanced settings")) }
-        Text(text("لا تُرسل كلمة السر عبر المحادثة.", "Never send your password in chat."), color = LocalTrade.current.muted, style = MaterialTheme.typography.bodySmall)
+        TextButton(onClick = { reset = true }, modifier = Modifier.fillMaxWidth()) { Text(text("نسيت كلمة المرور؟", "Forgot password?")) }
     }
 }

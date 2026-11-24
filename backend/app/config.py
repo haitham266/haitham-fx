@@ -64,6 +64,10 @@ class Settings:
     # Unset ADMIN_BOOTSTRAP_TOKEN right after bootstrapping - while set, anyone holding it
     # can promote their own account.
     admin_bootstrap_token: str | None = field(default_factory=lambda: _get("ADMIN_BOOTSTRAP_TOKEN"))
+    reset_email_provider: str = field(default_factory=lambda: _get("RESET_EMAIL_PROVIDER", "brevo"))
+    reset_email_api_key: str | None = field(default_factory=lambda: _get("RESET_EMAIL_API_KEY"))
+    brevo_api_key: str | None = field(default_factory=lambda: _get("BREVO_API_KEY"))
+    reset_sender_email: str | None = field(default_factory=lambda: _get("RESET_SENDER_EMAIL"))
     auth_token_ttl_days: int = field(default_factory=lambda: _int("AUTH_TOKEN_TTL_DAYS", 30))
 
     scan_interval_min: int = field(default_factory=lambda: _int("SCAN_INTERVAL_MIN", 15))

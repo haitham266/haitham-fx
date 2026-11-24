@@ -11,6 +11,8 @@ import retrofit2.http.Path
 import retrofit2.http.Query
 
 interface TraderApi {
+    @POST("api/auth/forgot-password") suspend fun forgotPassword(@Body body: ResetEmail): JsonObject
+    @POST("api/auth/reset-password") suspend fun resetPassword(@Body body: ResetPassword): JsonObject
     @POST("api/auth/login") suspend fun login(@Body body: AuthRequest): AuthResponse
     @POST("api/auth/register") suspend fun register(@Body body: AuthRequest): AuthResponse
     @POST("api/auth/logout") suspend fun logout(): JsonObject

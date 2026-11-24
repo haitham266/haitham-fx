@@ -12,11 +12,12 @@ import hmac
 import re
 from datetime import datetime, timedelta, timezone
 
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request
 from pydantic import BaseModel
 
 from ..db import repo
 from ..services import auth as authsvc
+from ..services import password_reset
 from .security import _bearer_token, require_admin, require_user
 
 router = APIRouter(prefix="/api")
@@ -99,6 +100,36 @@ def logout(request: Request, ident=Depends(require_user)):
     tok = _bearer_token(request.headers.get("authorization"))
     if tok:
         repo.delete_token(request.app.state.app.db, authsvc.token_hash(tok))
+    return {"ok": True}
+
+
+class ResetRequest(BaseModel):
+    email: str
+
+
+class ResetConfirm(BaseModel):
+    email: str
+    code: str
+    new_password: str
+
+
+@router.post("/auth/forgot-password", status_code=202)
+def forgot_password(body: ResetRequest, request: Request, background: BackgroundTasks, st=Depends(state)):
+    email = authsvc.normalize_email(body.email)[:320]
+    ip = request.client.host if request.client else "unknown"
+    if password_reset.reserve_request(st.db, email, ip):
+        background.add_task(password_reset.deliver_code, st, email)
+    return {"message": "If the account exists, a reset code will be sent."}
+
+
+@router.post("/auth/reset-password")
+def reset_password(body: ResetConfirm, st=Depends(state)):
+    if err := authsvc.validate_password(body.new_password):
+        raise HTTPException(400, err)
+    if len(body.code) != 8 or not body.code.isascii() or not body.code.isdigit():
+        raise HTTPException(400, "invalid or expired reset code")
+    if not password_reset.consume_code(st.db, authsvc.normalize_email(body.email), body.code, body.new_password):
+        raise HTTPException(400, "invalid or expired reset code")
     return {"ok": True}
 
 

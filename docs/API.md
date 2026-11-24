@@ -46,3 +46,7 @@ token (from `/api/auth/register` or `/api/auth/login`) or the legacy shared head
 | POST | `/api/scan?symbol` | run a scan now |
 | GET | `/api/notifications?after_id` | notification feed (de-duplicated) |
 | POST | `/api/devices` | register an FCM token (optional) |
+
+## Password reset (HAITHAM FX)
+
+POST /api/auth/forgot-password {email} always returns 202 and the same neutral message. A configured, verified Brevo sender sends an 8-digit code, expiring in 15 minutes. The database stores only a salted-by-email hash. Requests are capped at 3/email/hour and 10/IP/hour. POST /api/auth/reset-password {email,code,new_password} consumes a valid code once, changes the password and revokes existing sessions. Five incorrect attempts invalidate that code. BREVO_API_KEY and RESET_SENDER_EMAIL must be configured server-side. No delivery is claimed until sender approval and a real email test pass.

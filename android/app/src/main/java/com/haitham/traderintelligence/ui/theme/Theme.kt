@@ -35,7 +35,7 @@ private val Brand = Color(0xFF8B5CF6)
 
 private val DarkScheme = darkColorScheme(
     primary = Brand, onPrimary = Color.White, secondary = Color(0xFFB388FF),
-    background = Color(0xFF0B0B12), surface = Color(0xFF111019), surfaceVariant = Color(0xFF1B1928),
+    background = Color(0xFF081426), surface = Color(0xFF111019), surfaceVariant = Color(0xFF1B1928),
     onBackground = Color(0xFFECEAF5), onSurface = Color(0xFFECEAF5), onSurfaceVariant = Color(0xFFB9B5CC),
     outline = Color(0xFF2C2840), error = Color(0xFFEF4444),
 )
